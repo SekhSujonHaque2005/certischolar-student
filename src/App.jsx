@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PortalSignOut } from './PortalSession.jsx';
 import { 
   GraduationCap, 
   FileCheck, 
@@ -51,6 +52,7 @@ export default function App() {
           >
             <span>&larr; Public Portal</span>
           </a>
+          <PortalSignOut />
         </div>
       </header>
 
