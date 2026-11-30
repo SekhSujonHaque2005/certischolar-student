@@ -1,0 +1,2790 @@
+{
+  "role": "student",
+  "title": "Student workspace",
+  "description": "Find funding, manage your applications, and follow decisions from one place.",
+  "metrics": [
+    [
+      "listApplications",
+      "My applications"
+    ],
+    [
+      "listStudentNextActions",
+      "Next actions"
+    ],
+    [
+      "listStudentPassports",
+      "Scholar passports"
+    ]
+  ],
+  "queues": [
+    "applications",
+    "tasks",
+    "scholarships"
+  ],
+  "sections": [
+    {
+      "slug": "applications",
+      "title": "Applications",
+      "lead": "Edit drafts, upload evidence, and track your scholarship decisions.",
+      "blocks": [
+        {
+          "id": "listApplications",
+          "label": "My applications",
+          "bind": {
+            "application_id": "id"
+          },
+          "children": [
+            {
+              "id": "getApplication",
+              "label": "Application details",
+              "children": [
+                {
+                  "id": "editApplicationDraft",
+                  "label": "Edit declarations",
+                  "when": {
+                    "status": [
+                      "DRAFT",
+                      "NEEDS_REUPLOAD"
+                    ]
+                  },
+                  "prefill": true
+                },
+                {
+                  "id": "resumableUpload",
+                  "virtual": true,
+                  "label": "Upload or replace a document",
+                  "when": {
+                    "status": [
+                      "DRAFT",
+                      "NEEDS_REUPLOAD"
+                    ]
+                  },
+                  "dependencies": [
+                    "uploadDocument",
+                    "beginDocumentUpload",
+                    "getDocumentUpload",
+                    "putDocumentUploadChunk",
+                    "completeDocumentUpload",
+                    "cancelDocumentUpload"
+                  ]
+                },
+                {
+                  "id": "getApplicationDocumentHistory",
+                  "label": "Documents and versions",
+                  "bind": {
+                    "document_id": "id"
+                  },
+                  "children": [
+                    {
+                      "id": "getDocument",
+                      "label": "Open document",
+                      "side": [
+                        {
+                          "id": "downloadDocument",
+                          "label": "Preview original",
+                          "preview": true
+                        }
+                      ],
+                      "children": [
+                        {
+                          "id": "downloadDocument",
+                          "label": "Download original"
+                        },
+                        {
+                          "id": "authorizeDocumentSourceCheck",
+                          "label": "Authorize a source check"
+                        },
+                        {
+                          "id": "listDocumentSourceChecks",
+                          "label": "Official source checks",
+                          "bind": {
+                            "check_id": "id"
+                          },
+                          "children": [
+                            {
+                              "id": "revokeDocumentSourceCheckConsent",
+                              "label": "Revoke consent",
+                              "confirm": true
+                            }
+                          ],
+                          "items": "checks"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "submitApplication",
+                  "label": "Submit application",
+                  "when": {
+                    "status": [
+                      "DRAFT",
+                      "NEEDS_REUPLOAD"
+                    ]
+                  },
+                  "confirm": true
+                },
+                {
+                  "id": "withdrawApplication",
+                  "label": "Withdraw application",
+                  "when": {
+                    "status": [
+                      "DRAFT",
+                      "SUBMITTED",
+                      "NEEDS_REUPLOAD",
+                      "DOCUMENTS_PENDING",
+                      "PROCESSING",
+                      "UNDER_REVIEW",
+                      "ELIGIBILITY_PENDING"
+                    ]
+                  },
+                  "confirm": true
+                },
+                {
+                  "id": "listApplicationAudit",
+                  "label": "Application timeline"
+                },
+                {
+                  "id": "getApplicationDecisionContext",
+                  "label": "Decision explanation"
+                },
+                {
+                  "id": "readAwardOffer",
+                  "label": "Award offer",
+                  "children": [
+                    {
+                      "id": "changeAwardOffer",
+                      "label": "Respond to offer",
+                      "revision": "readAwardOffer",
+                      "only": [
+                        "response"
+                      ],
+                      "required": [
+                        "response"
+                      ],
+                      "fields": {
+                        "response": {
+                          "type": "string",
+                          "enum": [
+                            "ACCEPTED",
+                            "DECLINED"
+                          ]
+                        }
+                      },
+                      "when": {
+                        "status": "OFFERED"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "listAwardRenewals",
+                  "label": "Renewals"
+                },
+                {
+                  "id": "requestAwardRenewal",
+                  "label": "Request renewal"
+                },
+                {
+                  "id": "listAwardMilestones",
+                  "label": "Disbursement history"
+                },
+                {
+                  "id": "getApplicationAppeal",
+                  "label": "Appeal status"
+                },
+                {
+                  "id": "fileApplicationAppeal",
+                  "label": "File an appeal",
+                  "revision": "getApplication"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "documents",
+      "title": "Document centre",
+      "lead": "Choose an application to upload evidence, inspect its processing status, or retrieve an original.",
+      "blocks": [
+        {
+          "id": "listApplications",
+          "label": "Application documents",
+          "bind": {
+            "application_id": "id"
+          },
+          "children": [
+            {
+              "id": "getApplication",
+              "label": "Open document checklist",
+              "children": [
+                {
+                  "id": "resumableUpload",
+                  "virtual": true,
+                  "label": "Upload or replace a document",
+                  "when": {
+                    "status": [
+                      "DRAFT",
+                      "NEEDS_REUPLOAD"
+                    ]
+                  },
+                  "dependencies": [
+                    "uploadDocument",
+                    "beginDocumentUpload",
+                    "getDocumentUpload",
+                    "putDocumentUploadChunk",
+                    "completeDocumentUpload",
+                    "cancelDocumentUpload"
+                  ]
+                },
+                {
+                  "id": "getApplicationDocumentHistory",
+                  "label": "Documents and versions",
+                  "bind": {
+                    "document_id": "id"
+                  },
+                  "children": [
+                    {
+                      "id": "getDocument",
+                      "label": "Open document",
+                      "side": [
+                        {
+                          "id": "downloadDocument",
+                          "label": "Preview original",
+                          "preview": true
+                        }
+                      ],
+                      "children": [
+                        {
+                          "id": "downloadDocument",
+                          "label": "Download original"
+                        },
+                        {
+                          "id": "authorizeDocumentSourceCheck",
+                          "label": "Authorize a source check"
+                        },
+                        {
+                          "id": "listDocumentSourceChecks",
+                          "label": "Official source checks",
+                          "bind": {
+                            "check_id": "id"
+                          },
+                          "children": [
+                            {
+                              "id": "revokeDocumentSourceCheckConsent",
+                              "label": "Revoke consent",
+                              "confirm": true
+                            }
+                          ],
+                          "items": "checks"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "awards",
+      "title": "Awards and renewals",
+      "lead": "Respond to awards and track renewal evidence and disbursements.",
+      "blocks": [
+        {
+          "id": "listApplications",
+          "label": "Awarded applications",
+          "bind": {
+            "application_id": "id"
+          },
+          "children": [
+            {
+              "id": "getApplication",
+              "label": "Open award record",
+              "children": [
+                {
+                  "id": "readAwardOffer",
+                  "label": "Award offer",
+                  "children": [
+                    {
+                      "id": "changeAwardOffer",
+                      "label": "Respond to offer",
+                      "revision": "readAwardOffer",
+                      "only": [
+                        "response"
+                      ],
+                      "required": [
+                        "response"
+                      ],
+                      "fields": {
+                        "response": {
+                          "type": "string",
+                          "enum": [
+                            "ACCEPTED",
+                            "DECLINED"
+                          ]
+                        }
+                      },
+                      "when": {
+                        "status": "OFFERED"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "listAwardRenewals",
+                  "label": "Renewals"
+                },
+                {
+                  "id": "requestAwardRenewal",
+                  "label": "Request renewal"
+                },
+                {
+                  "id": "listAwardMilestones",
+                  "label": "Disbursement history"
+                }
+              ]
+            }
+          ],
+          "fixedQuery": {
+            "status": "FINAL_AWARDED"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "scholarships",
+      "title": "Scholarship catalog",
+      "lead": "Explore institutional scholarships and start an application.",
+      "blocks": [
+        {
+          "id": "listSchemes",
+          "label": "Institutional scholarships",
+          "bind": {
+            "code": "code"
+          },
+          "children": [
+            {
+              "id": "getScheme",
+              "label": "Scholarship details",
+              "fixedQuery": {
+                "include_demo": "false"
+              },
+              "children": [
+                {
+                  "id": "eligibilityCheck",
+                  "virtual": true,
+                  "label": "Check published eligibility"
+                },
+                {
+                  "id": "createApplication",
+                  "label": "Start application",
+                  "fill": {
+                    "scheme_code": "@code",
+                    "submit": false
+                  },
+                  "navigate": "applications",
+                  "when": {
+                    "isOpen": true
+                  }
+                }
+              ]
+            }
+          ],
+          "query": {
+            "open_only": "false"
+          },
+          "fixedQuery": {
+            "include_demo": "false"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "tasks",
+      "title": "Next actions",
+      "lead": "See deadlines, reminders, and items that need attention.",
+      "blocks": [
+        {
+          "id": "listStudentNextActions",
+          "label": "Action list"
+        }
+      ]
+    },
+    {
+      "slug": "marketplace",
+      "title": "Marketplace",
+      "lead": "Discover external opportunities and check your eligibility.",
+      "blocks": [
+        {
+          "id": "browseAgencyOpportunities",
+          "label": "External opportunities",
+          "bind": {
+            "opportunity_id": "id"
+          },
+          "children": [
+            {
+              "id": "getPublishedOpportunity",
+              "label": "Opportunity details",
+              "children": [
+                {
+                  "id": "checkOpportunityMatch",
+                  "label": "Check my eligibility"
+                },
+                {
+                  "id": "saveOpportunity",
+                  "label": "Save opportunity"
+                },
+                {
+                  "id": "fileOpportunityComplaint",
+                  "label": "Report listing"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "getOpportunityShortlist",
+          "label": "Saved opportunities",
+          "bind": {
+            "opportunity_id": "opportunityId|opportunity.id|id"
+          },
+          "children": [
+            {
+              "id": "getPublishedOpportunity",
+              "label": "Opportunity details",
+              "children": [
+                {
+                  "id": "checkOpportunityMatch",
+                  "label": "Check my eligibility"
+                },
+                {
+                  "id": "saveOpportunity",
+                  "label": "Save opportunity"
+                },
+                {
+                  "id": "fileOpportunityComplaint",
+                  "label": "Report listing"
+                }
+              ]
+            },
+            {
+              "id": "removeSavedOpportunity",
+              "label": "Remove from shortlist",
+              "confirm": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "passport",
+      "title": "Scholar passport",
+      "lead": "Review award claims and control information you share.",
+      "blocks": [
+        {
+          "id": "listStudentPassports",
+          "label": "My passports",
+          "bind": {
+            "passport_id": "id"
+          },
+          "children": [
+            {
+              "id": "getStudentPassport",
+              "label": "Passport details"
+            },
+            {
+              "id": "previewPassportDisclosure",
+              "label": "Preview disclosure"
+            },
+            {
+              "id": "listPassportConsents",
+              "label": "Disclosure consents",
+              "bind": {
+                "consent_id": "id"
+              },
+              "children": [
+                {
+                  "id": "revokePassportConsent",
+                  "label": "Revoke consent",
+                  "confirm": true
+                }
+              ]
+            },
+            {
+              "id": "grantPassportConsent",
+              "label": "Grant consent"
+            },
+            {
+              "id": "listPassportReferrals",
+              "label": "Referrals"
+            },
+            {
+              "id": "createPassportReferral",
+              "label": "Create referral"
+            },
+            {
+              "id": "listPassportReceipts",
+              "label": "Disclosure receipts"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "support",
+      "title": "Help and support",
+      "lead": "Get cited guidance and follow requests to your institution.",
+      "blocks": [
+        {
+          "id": "createSupportCase",
+          "label": "Open a support case"
+        },
+        {
+          "id": "listSupportCases",
+          "label": "Support cases",
+          "bind": {
+            "case_id": "id"
+          },
+          "children": [
+            {
+              "id": "getSupportCase",
+              "label": "Read support case"
+            }
+          ]
+        },
+        {
+          "id": "getCitedScholarshipGuidance",
+          "label": "Ask for cited guidance"
+        }
+      ]
+    },
+    {
+      "slug": "preferences",
+      "title": "Profile and preferences",
+      "lead": "Review your session profile and manage communication and accessibility preferences.",
+      "blocks": [
+        {
+          "id": "profile",
+          "virtual": true,
+          "label": "Session profile"
+        },
+        {
+          "id": "getStudentPreferences",
+          "label": "Saved preferences",
+          "children": [
+            {
+              "id": "putStudentPreferences",
+              "label": "Update preferences",
+              "prefill": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "inbox",
+      "title": "Notifications",
+      "lead": "Read updates and requests from CertiScholar.",
+      "blocks": [
+        {
+          "id": "listInbox",
+          "label": "Inbox",
+          "bind": {
+            "notification_id": "id"
+          },
+          "children": [
+            {
+              "id": "markInboxItemRead",
+              "label": "Mark as read",
+              "hide": {
+                "readAt": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "operations": {
+    "authorizeDocumentSourceCheck": {
+      "path": "/api/v1/documents/{document_id}/source-checks/",
+      "method": "POST",
+      "label": "Authorize a reviewer to check the exact file with the named source",
+      "auth": true,
+      "params": [
+        {
+          "name": "document_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "consent"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/DocumentSourceCode"
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "beginDocumentUpload": {
+      "path": "/api/v1/applications/{application_id}/uploads/",
+      "method": "POST",
+      "label": "Create a resumable private upload",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/DocumentUploadInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "browseAgencyOpportunities": {
+      "path": "/api/v1/marketplace/opportunities/",
+      "method": "GET",
+      "label": "Browse currently published agency listings",
+      "auth": false,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        },
+        {
+          "name": "category",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "education_level",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "location",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "search",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "cancelDocumentUpload": {
+      "path": "/api/v1/applications/{application_id}/uploads/{upload_id}/",
+      "method": "DELETE",
+      "label": "Cancel an unfinished upload and remove staged bytes",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "upload_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "changeAwardOffer": {
+      "path": "/api/v1/applications/{application_id}/award/offer/",
+      "method": "POST",
+      "label": "Record a recipient response or set an authorised offer deadline",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Exact ETag from the latest application response."
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/AwardOfferInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "checkOpportunityMatch": {
+      "path": "/api/v1/marketplace/opportunities/{opportunity_id}/match/",
+      "method": "POST",
+      "label": "Compare self-declared student facts to a listing",
+      "auth": true,
+      "params": [
+        {
+          "name": "opportunity_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/OpportunityMatchInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "completeDocumentUpload": {
+      "path": "/api/v1/applications/{application_id}/uploads/{upload_id}/complete/",
+      "method": "POST",
+      "label": "Verify checksum, scan and commit staged bytes",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "upload_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "When supplied, requires the exact ETag from the latest application response."
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "createApplication": {
+      "path": "/api/v1/applications/",
+      "method": "POST",
+      "label": "Create a draft or submit a new student application",
+      "auth": true,
+      "params": [
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "scheme_code": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "declared_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percentage between 0 and 100 with up to two decimal places, or null."
+          },
+          "declared_annual_income": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Non-negative whole rupee amount, or null."
+          },
+          "submit": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "scheme_code"
+        ],
+        "additionalProperties": false
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "createPassportReferral": {
+      "path": "/api/v1/passports/{passport_id}/referrals/",
+      "method": "POST",
+      "label": "Queue a disclosure using an active consent grant",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/PassportReferralInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "createSupportCase": {
+      "path": "/api/v1/support/cases/",
+      "method": "POST",
+      "label": "Open a student support, privacy or grievance case",
+      "auth": true,
+      "params": [
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/StudentSupportCaseInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "downloadDocument": {
+      "path": "/api/v1/documents/{document_id}/content/",
+      "method": "GET",
+      "label": "Download an audited private attachment",
+      "auth": true,
+      "params": [
+        {
+          "name": "document_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": true
+    },
+    "editApplicationDraft": {
+      "path": "/api/v1/applications/{application_id}/",
+      "method": "PATCH",
+      "label": "Edit the student's own draft",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Exact ETag from the latest application response."
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "declared_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percentage between 0 and 100 with up to two decimal places, or null."
+          },
+          "declared_annual_income": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Non-negative whole rupee amount, or null."
+          }
+        },
+        "additionalProperties": false
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "fileApplicationAppeal": {
+      "path": "/api/v1/applications/{application_id}/appeal/",
+      "method": "POST",
+      "label": "File the applicant appeal within the approved deadline",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Exact ETag from the latest application response."
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/AppealFiling"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "fileOpportunityComplaint": {
+      "path": "/api/v1/marketplace/opportunities/{opportunity_id}/complaints/",
+      "method": "POST",
+      "label": "File a private complaint about a listing version",
+      "auth": true,
+      "params": [
+        {
+          "name": "opportunity_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/OpportunityComplaintInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "getApplication": {
+      "path": "/api/v1/applications/{application_id}/",
+      "method": "GET",
+      "label": "Read an accessible application and recent evaluations",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getApplicationAppeal": {
+      "path": "/api/v1/applications/{application_id}/appeal/",
+      "method": "GET",
+      "label": "Read an appeal in the applicant or administrator scope",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getApplicationDecisionContext": {
+      "path": "/api/v1/applications/{application_id}/decision-context/",
+      "method": "GET",
+      "label": "Read separate eligibility, merit, allocation and committee stages",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getApplicationDocumentHistory": {
+      "path": "/api/v1/applications/{application_id}/documents/",
+      "method": "GET",
+      "label": "List accessible versions and mark current uploads",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getCitedScholarshipGuidance": {
+      "path": "/api/v1/support/guidance/",
+      "method": "POST",
+      "label": "Retrieve approved, cited excerpts or return insufficient evidence",
+      "auth": true,
+      "params": [],
+      "body": {
+        "$ref": "#/components/schemas/CitedGuidanceInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "getDocument": {
+      "path": "/api/v1/documents/{document_id}/",
+      "method": "GET",
+      "label": "Read status and fields for an accessible document",
+      "auth": true,
+      "params": [
+        {
+          "name": "document_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getDocumentUpload": {
+      "path": "/api/v1/applications/{application_id}/uploads/{upload_id}/",
+      "method": "GET",
+      "label": "Read upload progress",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "upload_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getOpportunityShortlist": {
+      "path": "/api/v1/marketplace/shortlist/",
+      "method": "GET",
+      "label": "Read your shortlist of currently published listings",
+      "auth": true,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getPublishedOpportunity": {
+      "path": "/api/v1/marketplace/opportunities/{opportunity_id}/",
+      "method": "GET",
+      "label": "Read the currently published listing",
+      "auth": false,
+      "params": [
+        {
+          "name": "opportunity_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getScheme": {
+      "path": "/api/v1/schemes/{code}/",
+      "method": "GET",
+      "label": "Read a published scholarship scheme",
+      "auth": false,
+      "params": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        {
+          "name": "include_demo",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "default": "true"
+          },
+          "description": "Set to false to exclude marked demonstration schemes in development. Production always excludes demonstration schemes."
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getStudentPassport": {
+      "path": "/api/v1/passports/{passport_id}/",
+      "method": "GET",
+      "label": "Read your issued passport claims",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getStudentPreferences": {
+      "path": "/api/v1/support/preferences/",
+      "method": "GET",
+      "label": "Read own language, accessibility and reminder settings",
+      "auth": true,
+      "params": [],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "getSupportCase": {
+      "path": "/api/v1/support/cases/{case_id}/",
+      "method": "GET",
+      "label": "Read an owned or authorised support case",
+      "auth": true,
+      "params": [
+        {
+          "name": "case_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "grantPassportConsent": {
+      "path": "/api/v1/passports/{passport_id}/consents/",
+      "method": "POST",
+      "label": "Confirm a time-limited recipient-bound disclosure",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/PassportConsentInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "listApplicationAudit": {
+      "path": "/api/v1/applications/{application_id}/audit/",
+      "method": "GET",
+      "label": "Read institution-scoped workflow events as an administrator",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listApplications": {
+      "path": "/api/v1/applications/",
+      "method": "GET",
+      "label": "List owned, assigned, or institution-scoped applications",
+      "auth": true,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        },
+        {
+          "name": "status",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "DOCUMENTS_PENDING",
+              "PROCESSING",
+              "UNDER_REVIEW",
+              "NEEDS_REUPLOAD",
+              "ELIGIBILITY_PENDING",
+              "COMMITTEE_REVIEW",
+              "FINAL_AWARDED",
+              "FINAL_NOT_AWARDED",
+              "DEFERRED",
+              "WITHDRAWN"
+            ]
+          },
+          "description": "Filter by application state"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listAwardMilestones": {
+      "path": "/api/v1/applications/{application_id}/award/milestones/",
+      "method": "GET",
+      "label": "Read recorded benefit milestones without transfer references",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listAwardRenewals": {
+      "path": "/api/v1/applications/{application_id}/award/renewals/",
+      "method": "GET",
+      "label": "List renewal requests for an accessible award",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listDocumentSourceChecks": {
+      "path": "/api/v1/documents/{document_id}/source-checks/",
+      "method": "GET",
+      "label": "Discover applicable official sources and read the latest twenty checks",
+      "auth": true,
+      "params": [
+        {
+          "name": "document_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "jurisdiction",
+          "in": "query",
+          "description": "Filter source options by the certificate's issuing jurisdiction, such as bihar or tamil-nadu. National options remain available for their supported document types.",
+          "schema": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "^[a-z]+(?:-[a-z]+)*$"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listInbox": {
+      "path": "/api/v1/notifications/inbox/",
+      "method": "GET",
+      "label": "List the student?s own notifications",
+      "auth": true,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        },
+        {
+          "name": "unread",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listPassportConsents": {
+      "path": "/api/v1/passports/{passport_id}/consents/",
+      "method": "GET",
+      "label": "List sandbox consent grants for a passport",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listPassportReceipts": {
+      "path": "/api/v1/passports/{passport_id}/receipts/",
+      "method": "GET",
+      "label": "Read immutable disclosure receipts for your passport",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listPassportReferrals": {
+      "path": "/api/v1/passports/{passport_id}/referrals/",
+      "method": "GET",
+      "label": "List own sandbox referrals and their statuses",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listSchemes": {
+      "path": "/api/v1/schemes/",
+      "method": "GET",
+      "label": "List published scholarship schemes",
+      "auth": false,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        },
+        {
+          "name": "include_demo",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "default": "true"
+          },
+          "description": "Set to false to exclude marked demonstration schemes in development. Production always excludes demonstration schemes."
+        },
+        {
+          "name": "open_only",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "default": "true"
+          },
+          "description": "Restrict results to schemes accepting submissions"
+        },
+        {
+          "name": "search",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "description": "Search title, code, publisher and description"
+        },
+        {
+          "name": "category",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": "Filter by category"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listStudentNextActions": {
+      "path": "/api/v1/support/tasks/",
+      "method": "GET",
+      "label": "List next actions for the student's applications",
+      "auth": true,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listStudentPassports": {
+      "path": "/api/v1/passports/",
+      "method": "GET",
+      "label": "List your issued award claims",
+      "auth": true,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "listSupportCases": {
+      "path": "/api/v1/support/cases/",
+      "method": "GET",
+      "label": "List own or authorised institutional support cases",
+      "auth": true,
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "description": "Maximum items per page"
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 0
+          },
+          "description": "Offset from the start of the stable ordering"
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "markInboxItemRead": {
+      "path": "/api/v1/notifications/inbox/{notification_id}/read/",
+      "method": "POST",
+      "label": "Mark an owned notification as read",
+      "auth": true,
+      "params": [
+        {
+          "name": "notification_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "previewPassportDisclosure": {
+      "path": "/api/v1/passports/{passport_id}/disclosure-preview/",
+      "method": "POST",
+      "label": "Preview exactly the claims proposed for disclosure",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/PassportPreviewInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "putDocumentUploadChunk": {
+      "path": "/api/v1/applications/{application_id}/uploads/{upload_id}/chunks/{offset}/",
+      "method": "PUT",
+      "label": "Write or replay the next upload chunk",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "upload_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "offset",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "body": {
+        "type": "string",
+        "format": "binary"
+      },
+      "contentType": "application/octet-stream",
+      "binary": false
+    },
+    "putStudentPreferences": {
+      "path": "/api/v1/support/preferences/",
+      "method": "PUT",
+      "label": "Save own language, accessibility, personalisation and reminder settings",
+      "auth": true,
+      "params": [
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Exact ETag from the latest application response."
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/StudentPreferencesInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "readAwardOffer": {
+      "path": "/api/v1/applications/{application_id}/award/offer/",
+      "method": "GET",
+      "label": "Read award offer status and expiry",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "removeSavedOpportunity": {
+      "path": "/api/v1/marketplace/shortlist/{opportunity_id}/",
+      "method": "DELETE",
+      "label": "Remove an opportunity from your shortlist",
+      "auth": true,
+      "params": [
+        {
+          "name": "opportunity_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "requestAwardRenewal": {
+      "path": "/api/v1/applications/{application_id}/award/renewals/",
+      "method": "POST",
+      "label": "Submit renewal for an accepted award with owned evidence",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/AwardRenewalInput"
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "revokeDocumentSourceCheckConsent": {
+      "path": "/api/v1/documents/{document_id}/source-checks/{check_id}/",
+      "method": "DELETE",
+      "label": "Revoke authorization for a check and retain its audit record",
+      "auth": true,
+      "params": [
+        {
+          "name": "document_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "check_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "revokePassportConsent": {
+      "path": "/api/v1/passports/{passport_id}/consents/{consent_id}/",
+      "method": "DELETE",
+      "label": "Revoke a consent grant and cancel pending disclosure",
+      "auth": true,
+      "params": [
+        {
+          "name": "passport_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "consent_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "saveOpportunity": {
+      "path": "/api/v1/marketplace/shortlist/{opportunity_id}/",
+      "method": "PUT",
+      "label": "Save a published opportunity",
+      "auth": true,
+      "params": [
+        {
+          "name": "opportunity_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": null,
+      "contentType": null,
+      "binary": false
+    },
+    "submitApplication": {
+      "path": "/api/v1/applications/{application_id}/submit/",
+      "method": "POST",
+      "label": "Submit an owned draft and capture policy",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Exact ETag from the latest application response."
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "contentType": "application/json",
+      "binary": false
+    },
+    "uploadDocument": {
+      "path": "/api/v1/documents/upload/",
+      "method": "POST",
+      "label": "Store a private PDF, PNG or JPEG document version",
+      "auth": true,
+      "params": [
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "When supplied, requires the exact ETag from the latest application response."
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "MARKSHEET_10TH",
+              "MARKSHEET_12TH",
+              "INCOME_CERTIFICATE",
+              "CASTE_CERTIFICATE",
+              "RESIDENCE_PROOF",
+              "DISABILITY_CERTIFICATE"
+            ]
+          },
+          "document_type": {
+            "type": "string",
+            "enum": [
+              "MARKSHEET_10TH",
+              "MARKSHEET_12TH",
+              "INCOME_CERTIFICATE",
+              "CASTE_CERTIFICATE",
+              "RESIDENCE_PROOF",
+              "DISABILITY_CERTIFICATE"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "Maximum 10 MiB."
+          }
+        },
+        "required": [
+          "application_id",
+          "file"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "doc_type"
+            ]
+          },
+          {
+            "required": [
+              "document_type"
+            ]
+          }
+        ]
+      },
+      "contentType": "multipart/form-data",
+      "binary": false
+    },
+    "withdrawApplication": {
+      "path": "/api/v1/applications/{application_id}/withdraw/",
+      "method": "POST",
+      "label": "Withdraw an owned case before committee review",
+      "auth": true,
+      "params": [
+        {
+          "name": "application_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "If-Match",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Exact ETag from the latest application response."
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "description": "Safe retry for the same authenticated command and payload. Reuse with different input returns 409."
+        }
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "additionalProperties": false
+      },
+      "contentType": "application/json",
+      "binary": false
+    }
+  },
+  "schemas": {
+    "DocumentSourceCode": {
+      "type": "string",
+      "enum": [
+        "DIGILOCKER_NAD",
+        "DIGI_PUNJAB",
+        "ASSAM_EDISTRICT",
+        "BIHAR_RTPS",
+        "DELHI_EDISTRICT",
+        "GOA_ONLINE",
+        "HIMSEVA",
+        "KERALA_EDISTRICT",
+        "MAHARASHTRA_AAPLE_SARKAR",
+        "TAMIL_NADU_EDISTRICT",
+        "TELANGANA_MEESEVA",
+        "UTTARAKHAND_APUNI_SARKAR",
+        "WEST_BENGAL_OSCAR"
+      ]
+    },
+    "DocumentUploadInput": {
+      "type": "object",
+      "properties": {
+        "doc_type": {
+          "type": "string"
+        },
+        "file_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mime_type": {
+          "enum": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10485760
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "required": [
+        "doc_type",
+        "file_name",
+        "mime_type",
+        "size",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "AwardOfferInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "response": {
+              "enum": [
+                "ACCEPTED",
+                "DECLINED"
+              ]
+            }
+          },
+          "required": [
+            "response"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expires_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "expires_on",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "OpportunityMatchInput": {
+      "type": "object",
+      "properties": {
+        "declared_percentage": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ]
+        },
+        "declared_annual_income": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "PassportReferralInput": {
+      "type": "object",
+      "properties": {
+        "consent_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "consent_id"
+      ],
+      "additionalProperties": false
+    },
+    "StudentSupportCaseInput": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "GUIDANCE",
+            "APPOINTMENT",
+            "CORRECTION",
+            "ACCESS",
+            "ERASURE",
+            "GRIEVANCE"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "AppealFiling": {
+      "type": "object",
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "additionalProperties": false
+    },
+    "OpportunityComplaintInput": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "FEE_REQUEST",
+            "FRAUD",
+            "INACCURATE",
+            "OTHER"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "category",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "CitedGuidanceInput": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "scheme_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "locale": {
+          "enum": [
+            "en",
+            "hi",
+            "pa"
+          ]
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "PassportConsentInput": {
+      "type": "object",
+      "properties": {
+        "partner_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "schemeCode",
+              "academicCycle",
+              "awardBenefit",
+              "issuedAt"
+            ]
+          }
+        },
+        "purpose": {
+          "const": "SCHOLARSHIP_REFERRAL"
+        },
+        "preview_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "confirmed": {
+          "const": true
+        },
+        "valid_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168,
+          "default": 24
+        }
+      },
+      "required": [
+        "partner_id",
+        "fields",
+        "purpose",
+        "preview_digest",
+        "confirmed"
+      ],
+      "additionalProperties": false
+    },
+    "PassportPreviewInput": {
+      "type": "object",
+      "properties": {
+        "partner_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "schemeCode",
+              "academicCycle",
+              "awardBenefit",
+              "issuedAt"
+            ]
+          }
+        },
+        "purpose": {
+          "const": "SCHOLARSHIP_REFERRAL"
+        }
+      },
+      "required": [
+        "partner_id",
+        "fields",
+        "purpose"
+      ],
+      "additionalProperties": false
+    },
+    "StudentPreferencesInput": {
+      "type": "object",
+      "properties": {
+        "locale": {
+          "enum": [
+            "en",
+            "hi",
+            "pa"
+          ]
+        },
+        "font_scale": {
+          "enum": [
+            100,
+            110,
+            125,
+            150,
+            175,
+            200
+          ]
+        },
+        "reduced_motion": {
+          "type": "boolean"
+        },
+        "reminders": {
+          "type": "boolean"
+        },
+        "personalization": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "locale",
+        "font_scale",
+        "reduced_motion",
+        "reminders",
+        "personalization"
+      ],
+      "additionalProperties": false
+    },
+    "AwardRenewalInput": {
+      "type": "object",
+      "properties": {
+        "cycle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "evidence_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "cycle_id",
+        "evidence_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

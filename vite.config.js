@@ -8,6 +8,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
+    proxy: { '^/api/v1/': process.env.CERTISCHOLAR_CORE_DEV_ORIGIN || 'http://127.0.0.1:8000' },
     port: 3001,
     strictPort: true,
   },

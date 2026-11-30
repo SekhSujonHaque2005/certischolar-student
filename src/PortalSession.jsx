@@ -2,6 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 const PortalSession = createContext(null)
 
+export function usePortalSession() {
+  return useContext(PortalSession)
+}
+
 function getAuthOrigin() {
   try {
     const url = new URL(import.meta.env.VITE_AUTH_PORTAL_URL)
@@ -112,7 +116,13 @@ export function PortalSessionGate({ role, children }) {
         </div>
       )}
       {(state === 'sign-in' || state === 'denied' || state === 'signed-out') && login && (
-        <a className="rounded-lg bg-slate-900 px-4 py-2 text-white" href={login.href}>Go to CertiScholar sign-in</a>
+        <a className="rounded-lg bg-slate-900 px-4 py-2 text-white" href={login.href} onClick={() => {
+          try {
+            if (window.location.hash.startsWith('#/')) {
+              window.sessionStorage.setItem('cs-workspace-route', window.location.hash)
+            }
+          } catch { /* The browser can still continue to sign-in. */ }
+        }}>Go to CertiScholar sign-in</a>
       )}
       {signOutFailed && <p role="alert">Sign-out could not be confirmed. Try again.</p>}
     </main>

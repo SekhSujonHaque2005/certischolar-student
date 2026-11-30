@@ -1,0 +1,173 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowUpFromLine, CloudUpload } from 'lucide-react'
+import config from './config.json'
+import { call } from './api.js'
+import { label } from './Fields.jsx'
+
+const mimeTypes = ['application/pdf', 'image/png', 'image/jpeg']
+const byteLimit = 10 * 1024 * 1024
+
+async function sha256(file) {
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function loadReceipt(key) {
+  try {
+    return JSON.parse(sessionStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+function saveReceipt(key, value) {
+  try {
+    if (value) sessionStorage.setItem(key, JSON.stringify(value))
+    else sessionStorage.removeItem(key)
+  } catch { /* The active upload can continue without browser storage. */ }
+}
+
+export default function Upload({ context, runtime }) {
+  const field = useId()
+  const [type, setType] = useState('')
+  const [file, setFile] = useState(null)
+  const [state, setState] = useState(null)
+  const controller = useRef(null)
+  const working = useRef(null)
+  const fileInput = useRef(null)
+  const ready = Boolean(runtime.token && context.params.application_id)
+  const types = config.operations.uploadDocument?.body?.properties?.doc_type?.enum || []
+  useEffect(() => () => controller.current?.abort(), [])
+
+  async function upload(event) {
+    event.preventDefault()
+    if (!file || !type || !ready || working.current?.busy) return
+    if (!mimeTypes.includes(file.type) || file.size > byteLimit || !file.size) {
+      setState({ error: 'Choose a PDF, PNG, or JPEG file no larger than 10 MiB.' })
+      return
+    }
+    const active = new AbortController()
+    controller.current = active
+    working.current = { ...working.current, busy: true }
+    setState({ busy: true, bytes: 0 })
+    const request = { token: runtime.token, params: context.params, signal: active.signal }
+    try {
+      const digest = await sha256(file)
+      if (active.signal.aborted) return
+      const scope = ['cs-upload', runtime.claims?.user_id, context.params.application_id, type, digest].join(':')
+      const prior = working.current?.scope === scope ? working.current : loadReceipt(scope)
+      let session
+      if (prior?.id) {
+        try {
+          const result = await call('getDocumentUpload', { ...request, params: { ...request.params, upload_id: prior.id } })
+          session = result.data
+        } catch (error) {
+          if (![404, 410].includes(error.status)) throw error
+          saveReceipt(scope, null)
+        }
+      }
+      let key = session ? prior.key : crypto.randomUUID()
+      if (!session) {
+        if (prior?.key && !prior.id) key = prior.key
+        working.current = { busy: true, scope, key }
+        saveReceipt(scope, { key })
+        let result
+        try {
+          result = await call('beginDocumentUpload', {
+            ...request, key, body: {
+              doc_type: type, file_name: file.name, mime_type: file.type, sha256: digest, size: file.size,
+            },
+          })
+        } catch (error) {
+          if (error.status === 410) {
+            saveReceipt(scope, null)
+            working.current = null
+          }
+          throw error
+        }
+        session = result.data
+      }
+      if (!session?.id || session.expectedSize !== file.size || !Number.isSafeInteger(session.nextOffset) ||
+          session.nextOffset < 0 || session.nextOffset > file.size ||
+          !Number.isSafeInteger(session.chunkSize) || session.chunkSize <= 0) {
+        throw new Error('Core returned an invalid upload session.')
+      }
+      const receipt = { scope, id: session.id, key }
+      working.current = { ...receipt, busy: true }
+      saveReceipt(scope, receipt)
+      const params = { ...request.params, upload_id: session.id }
+      let offset = session.nextOffset
+      setState({ busy: true, bytes: offset })
+      while (offset < file.size) {
+        const end = Math.min(offset + session.chunkSize, file.size)
+        const result = await call('putDocumentUploadChunk', {
+          ...request, params: { ...params, offset }, body: file.slice(offset, end),
+        })
+        if (result.data?.nextOffset !== end) throw new Error('Upload progress changed. Resume the upload.')
+        offset = end
+        setState({ busy: true, bytes: offset })
+      }
+      const etag = context.etags.getApplication
+      await call('completeDocumentUpload', { ...request, params, etag })
+      saveReceipt(scope, null)
+      working.current = null
+      if (!active.signal.aborted) {
+        setState({ done: true })
+        setFile(null)
+        if (fileInput.current) fileInput.current.value = ''
+        runtime.refresh()
+      }
+    } catch (error) {
+      if (!active.signal.aborted) setState({ error: error.message, requestId: error.requestId })
+    } finally {
+      if (working.current) working.current.busy = false
+    }
+  }
+
+  async function cancel() {
+    const current = working.current
+    if (!current?.id || current.busy || !window.confirm('Cancel this staged upload?')) return
+    const active = new AbortController()
+    controller.current = active
+    setState({ busy: true, bytes: 0 })
+    try {
+      await call('cancelDocumentUpload', {
+        token: runtime.token, params: { ...context.params, upload_id: current.id }, signal: active.signal,
+      })
+      saveReceipt(current.scope, null)
+      working.current = null
+      setState({ canceled: true })
+    } catch (error) {
+      if (!active.signal.aborted) setState({ error: error.message })
+    }
+  }
+
+  return <form className="cs-edit" onSubmit={upload}>
+    <fieldset className="cs-action-fields" disabled={!ready || state?.busy}>
+      <div className="cs-fields">
+        <div className="cs-input">
+          <label htmlFor={field + '-type'}>Document type</label>
+          <select id={field + '-type'} required value={type} onChange={event => {
+            setState(null)
+            setType(event.target.value)
+          }}><option value="">Choose document type</option>{types.map(item => <option key={item} value={item}>{label(item.toLowerCase())}</option>)}</select>
+        </div>
+        <div className="cs-input">
+          <label htmlFor={field + '-file'}>Original document</label>
+          <input ref={fileInput} id={field + '-file'} type="file" accept={mimeTypes.join(',')} required
+            onChange={event => { setState(null); setFile(event.target.files[0] || null) }} />
+          <small>PDF, PNG, or JPEG up to 10 MiB</small>
+        </div>
+      </div>
+      <button className="cs-button cs-primary" type="submit" disabled={!file}><CloudUpload size={16} />
+        {state?.error && working.current?.id ? 'Resume upload' : 'Upload file'}</button>
+      {working.current?.id && <button className="cs-button" type="button" onClick={cancel}>Cancel staged upload</button>}
+    </fieldset>
+    {state?.busy && <div className="cs-upload-progress" role="status"><ArrowUpFromLine size={17} />
+      <progress aria-label="File upload progress" value={state.bytes} max={file?.size || 1} />
+      <span>{file ? Math.floor(state.bytes / file.size * 100) : 0}%</span></div>}
+    {state?.error && <div role="alert" className="cs-notice cs-error">{state.error}{state.requestId && <small>Request ID {state.requestId}</small>}</div>}
+    {state?.canceled && <div role="status" className="cs-notice">Staged upload canceled.</div>}
+    {state?.done && <div role="status" className="cs-notice cs-success">Document received by Core. Processing status appears in document history.</div>}
+  </form>
+}
