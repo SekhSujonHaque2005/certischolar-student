@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react'
-import { CheckCircle2, ImagePlus, ShieldCheck, Trash2, Upload, UserCheck } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { CheckCircle2, ShieldCheck, Upload, UserCheck } from 'lucide-react'
 import { deleteAvatar, fetchAuthBlobUrl, getProfile, updateProfile, uploadAvatar } from './accountApi.js'
 import AiDraftButton from './AiDraftButton.jsx'
+import DropUploadField from './DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, RiskBadge } from './RadixUI.jsx'
 
 const CATEGORY_OPTIONS = [
@@ -29,6 +30,9 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState(null)
+  const [avatarProgress, setAvatarProgress] = useState(null)
+  const [avatarDone, setAvatarDone] = useState(null)
+  const avatarAbortRef = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -101,17 +105,28 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
     }
   }
 
-  async function handleAvatarChange(e) {
-    const file = e.target.files?.[0]
+  async function handleAvatarFile(file) {
     if (!file || !token) return
+    avatarAbortRef.current?.abort()
+    const controller = new AbortController()
+    avatarAbortRef.current = controller
+    const started = performance.now()
     setStatus(null)
+    setAvatarDone(null)
+    setAvatarProgress({ active: true, loaded: 0, total: file.size, percent: 0, speedBps: 0, elapsedSec: 0, stageLabel: 'Uploading photo...' })
     try {
-      await uploadAvatar(token, file)
+      await uploadAvatar(token, file, {
+        onProgress: stats => setAvatarProgress({ ...stats, active: true }),
+        signal: controller.signal,
+      })
       const nextUrl = URL.createObjectURL(file)
       setAvatarPreview(nextUrl)
+      setAvatarDone({ fileName: file.name, durationMs: Math.round(performance.now() - started) })
       setStatus({ kind: 'success', text: 'Profile photo updated.' })
     } catch (err) {
-      setStatus({ kind: 'error', text: err.message })
+      if (err.name !== 'AbortError') setStatus({ kind: 'error', text: err.message })
+    } finally {
+      setAvatarProgress(null)
     }
   }
 
@@ -120,6 +135,7 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
     try {
       await deleteAvatar(token)
       setAvatarPreview('')
+      setAvatarDone(null)
       setStatus({ kind: 'success', text: 'Profile photo removed.' })
     } catch (err) {
       setStatus({ kind: 'error', text: err.message })
@@ -128,13 +144,29 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
 
   const onboarding = profile?.onboarding || {}
   const claims = runtime.claims || {}
-  const displayName = form.fullName || claims.name || `${config.title} user`
+  const fallbackName = config.role === 'admin' ? 'Administrator Account' : config.role === 'agency' ? 'CSR Partner Account' : `${config.title} user`
+  const displayName = form.fullName || claims.name || fallbackName
   const initials = displayName.slice(0, 2).toUpperCase()
   const isVerified = onboarding.isVerified
+  const recordTitle = config.role === 'student'
+    ? 'Personal & Academic Record'
+    : config.role === 'agency'
+      ? 'Partner Representative Record'
+      : 'Official Institutional Record'
+  const recordSubtitle = config.role === 'student'
+    ? 'Persisted details shared cleanly with scholarship matching and eligibility verification'
+    : config.role === 'agency'
+      ? 'CSR organisation credentials and representative contact details'
+      : 'Administrative identity, department assignment, and institutional role record'
 
   return (
     <div className="cs-section" style={{ display: 'grid', gap: 18 }}>
-      <div className="cs-overview-grid">
+      {!token && (
+        <div className="cs-notice" role="status">
+          You are previewing in signed-out mode. Sign in with your institutional account to load and persist profile changes.
+        </div>
+      )}
+      <div className="cs-overview-grid-profile">
         <DoubleBezelCard
           title="Identity & Verification"
           subtitle="Account status, completeness score, and avatar"
@@ -176,17 +208,21 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
             </div>
 
             {token && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <label className="cs-button cs-small" style={{ cursor: 'pointer' }}>
-                  <ImagePlus size={14} /> Upload photo
-                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleAvatarChange} />
-                </label>
-                {avatarPreview && (
-                  <button type="button" className="cs-button cs-small" onClick={handleRemoveAvatar}>
-                    <Trash2 size={14} /> Remove
-                  </button>
-                )}
-                <a className="cs-button cs-small cs-primary" href="#/onboarding">
+              <div style={{ display: 'grid', gap: 10 }}>
+                <DropUploadField
+                  compact
+                  mode="image"
+                  label="Profile photo"
+                  accept="image/png,image/jpeg,image/webp"
+                  maxBytes={3 * 1024 * 1024}
+                  previewUrl={avatarPreview}
+                  progress={avatarProgress}
+                  completedMeta={avatarDone}
+                  onFileSelect={handleAvatarFile}
+                  onClear={avatarPreview ? handleRemoveAvatar : undefined}
+                  onCancelUpload={() => avatarAbortRef.current?.abort()}
+                />
+                <a className="cs-button cs-small cs-primary" href="#/onboarding" style={{ justifySelf: 'start' }}>
                   <Upload size={14} /> {isVerified ? 'View verification status' : 'Complete verification'}
                 </a>
               </div>
@@ -228,8 +264,8 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
         </DoubleBezelCard>
 
         <DoubleBezelCard
-          title="Personal & Academic Record"
-          subtitle="Persisted fields shared cleanly with application & eligibility engines"
+          title={recordTitle}
+          subtitle={recordSubtitle}
           action={<ShieldCheck size={19} aria-hidden="true" />}
         >
           {loading ? (

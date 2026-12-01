@@ -1,4 +1,5 @@
 import { detectDocumentInfo } from './DocumentViewer.jsx'
+import { uploadWithProgress } from './uploadUtils.js'
 
 export function apiOrigin() {
   const configured = import.meta.env.VITE_CORE_API_URL
@@ -32,9 +33,14 @@ async function request(path, { token, method = 'GET', body, isForm = false, quer
 
 export const getProfile = token => request('/api/v1/account/profile/', { token })
 export const updateProfile = (token, body) => request('/api/v1/account/profile/', { token, method: 'PATCH', body })
-export const uploadAvatar = (token, file) => {
+export const uploadAvatar = (token, file, { onProgress, signal } = {}) => {
   const form = new FormData()
   form.append('file', file)
+  if (onProgress || signal) {
+    return uploadWithProgress(new URL('/api/v1/account/avatar/', apiOrigin()).href, {
+      method: 'POST', token, formData: form, onProgress, signal,
+    }).then(r => r.data)
+  }
   return request('/api/v1/account/avatar/', { token, method: 'POST', body: form, isForm: true })
 }
 export const deleteAvatar = token => request('/api/v1/account/avatar/', { token, method: 'DELETE' })
@@ -44,12 +50,36 @@ export const updateSettings = (token, body) => request('/api/v1/account/settings
 export const changePassword = (token, body) => request('/api/v1/account/change-password/', { token, method: 'POST', body })
 
 export const getOnboarding = token => request('/api/v1/account/onboarding/', { token })
-export const submitOnboarding = (token, { file, documentType, declaredData }) => {
+export const submitOnboarding = (token, { file, documentType, declaredData, onProgress, signal }) => {
   const form = new FormData()
   form.append('file', file)
   form.append('document_type', documentType)
   form.append('declared_data', JSON.stringify(declaredData || {}))
+  if (onProgress || signal) {
+    return uploadWithProgress(new URL('/api/v1/account/onboarding/', apiOrigin()).href, {
+      method: 'POST', token, formData: form, onProgress, signal,
+    }).then(r => r.data)
+  }
   return request('/api/v1/account/onboarding/', { token, method: 'POST', body: form, isForm: true })
+}
+
+export const uploadSchemeMedia = (token, file, { onProgress, signal } = {}) => {
+  const form = new FormData()
+  form.append('file', file)
+  return uploadWithProgress(new URL('/api/v1/schemes/media/', apiOrigin()).href, {
+    method: 'POST', token, formData: form, onProgress, signal,
+  }).then(r => r.data)
+}
+
+export const uploadDirectDocument = (token, { applicationId, docType, customLabel = '', file, onProgress, signal }) => {
+  const form = new FormData()
+  form.append('application_id', applicationId)
+  form.append('doc_type', docType)
+  if (customLabel) form.append('custom_label', customLabel)
+  form.append('file', file)
+  return uploadWithProgress(new URL('/api/v1/documents/upload/', apiOrigin()).href, {
+    method: 'POST', token, formData: form, onProgress, signal,
+  })
 }
 
 export const aiAssist = (token, task, context = {}) =>

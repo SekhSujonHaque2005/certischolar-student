@@ -102,7 +102,12 @@ export default function SettingsPage({ config, runtime, signOut, displayPrefs, o
 
   return (
     <div className="cs-section" style={{ display: 'grid', gap: 18 }}>
-      <div className="cs-overview-grid">
+      {!token && (
+        <div className="cs-notice" role="status">
+          You are previewing settings in signed-out mode. Display choices apply locally; sign in to sync preferences and rotate your password.
+        </div>
+      )}
+      <div className="cs-overview-grid-balanced">
         <DoubleBezelCard
           title="Display, Language & Accessibility"
           subtitle="Persisted preferences synced across your workspace sessions"

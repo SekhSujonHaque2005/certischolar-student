@@ -1,9 +1,24 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, CloudUpload, FileCheck2, Lock } from 'lucide-react'
 import { call } from './api.js'
-import { getOnboarding, getProfile, matchSchemes } from './ui/accountApi.js'
+import { getOnboarding, getProfile, matchSchemes, uploadDirectDocument } from './ui/accountApi.js'
 import AiDraftButton from './ui/AiDraftButton.jsx'
+import DropUploadField from './ui/DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress } from './ui/RadixUI.jsx'
+
+const ALL_DOC_TYPES = [
+  { value: 'MARKSHEET_12TH', label: '12th Marksheet / Transcript' },
+  { value: 'MARKSHEET_10TH', label: '10th Marksheet' },
+  { value: 'INCOME_CERTIFICATE', label: 'Annual Income Certificate' },
+  { value: 'CASTE_CERTIFICATE', label: 'Category / Caste Certificate' },
+  { value: 'RESIDENCE_PROOF', label: 'Domicile / Residence Proof' },
+  { value: 'DISABILITY_CERTIFICATE', label: 'Disability Certificate (UDID)' },
+  { value: 'ADMISSION_LETTER', label: 'Admission Offer Letter' },
+  { value: 'BONAFIDE_CERTIFICATE', label: 'Bonafide Student Certificate' },
+  { value: 'BANK_PASSBOOK', label: 'Student Bank Passbook / IFSC' },
+  { value: 'RECOMMENDATION_LETTER', label: 'Faculty Recommendation Letter' },
+  { value: 'OTHER_DOCUMENT', label: 'Custom / Other Supporting Document' },
+]
 
 export default function ApplyWizard({ runtime, onVerificationRequired }) {
   const token = runtime.token
@@ -13,9 +28,15 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
   const [selectedCode, setSelectedCode] = useState(runtime.scheme || '')
   const [onboarding, setOnboarding] = useState(null)
   const [form, setForm] = useState({ declaredPercentage: '', declaredAnnualIncome: '', statement: '' })
+  const [customResponses, setCustomResponses] = useState({})
   const [application, setApplication] = useState(null)
   const [docType, setDocType] = useState('MARKSHEET_12TH')
+  const [customLabel, setCustomLabel] = useState('')
   const [docFile, setDocFile] = useState(null)
+  const [docProgress, setDocProgress] = useState(null)
+  const [docDone, setDocDone] = useState(null)
+  const [customFileProgress, setCustomFileProgress] = useState({})
+  const uploadAbortRef = useRef(null)
   const [uploadedDocs, setUploadedDocs] = useState([])
   const [tips, setTips] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,6 +63,16 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
   }, [token, runtime.epoch])
 
   const selectedScheme = schemes.find(s => s.code === selectedCode)
+  const schemeReqDocs = Array.isArray(selectedScheme?.requiredDocuments) ? selectedScheme.requiredDocuments : []
+  const schemeCustomSteps = Array.isArray(selectedScheme?.customSteps) ? selectedScheme.customSteps : []
+
+  useEffect(() => {
+    if (schemeReqDocs.length > 0) {
+      const first = schemeReqDocs[0]
+      setDocType(first.docType || 'MARKSHEET_12TH')
+      setCustomLabel(first.docType === 'OTHER_DOCUMENT' ? (first.customLabel || first.label || '') : '')
+    }
+  }, [selectedCode])
 
   async function ensureDraft() {
     if (application) return application
@@ -52,11 +83,24 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
         scheme_code: selectedCode,
         declared_percentage: form.declaredPercentage ? Number(form.declaredPercentage) : undefined,
         declared_annual_income: form.declaredAnnualIncome ? Number(form.declaredAnnualIncome) : undefined,
+        custom_responses: customResponses,
         submit: false,
       },
     })
     setApplication(res.data)
     return res.data
+  }
+
+  async function syncCustomResponsesToDraft(appId) {
+    if (!appId || !Object.keys(customResponses).length) return
+    const latest = await call('getApplication', { token, params: { application_id: appId } })
+    const res = await call('editApplicationDraft', {
+      token,
+      params: { application_id: appId },
+      etag: latest.etag,
+      body: { custom_responses: customResponses },
+    })
+    setApplication(res.data)
   }
 
   async function handleStep2Next(e) {
@@ -65,7 +109,10 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
     setBusy(true)
     setError('')
     try {
-      await ensureDraft()
+      const app = await ensureDraft()
+      if (Object.keys(customResponses).length > 0 && app.id === application?.id) {
+        await syncCustomResponsesToDraft(app.id)
+      }
       setStep(3)
     } catch (err) {
       setError(err.message)
@@ -77,20 +124,63 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
   async function handleUploadDoc(e) {
     e.preventDefault()
     if (!token || !docFile || busy) return
+    uploadAbortRef.current?.abort()
+    const controller = new AbortController()
+    uploadAbortRef.current = controller
+    const started = performance.now()
     setBusy(true)
     setError('')
+    setDocDone(null)
+    setDocProgress({ active: true, loaded: 0, total: docFile.size, percent: 0, speedBps: 0, elapsedSec: 0, stageLabel: 'Uploading proof...' })
     try {
       const app = await ensureDraft()
-      const res = await call('uploadDocument', {
-        token,
-        body: { application_id: app.id, doc_type: docType, file: docFile },
+      const res = await uploadDirectDocument(token, {
+        applicationId: app.id,
+        docType,
+        customLabel: docType === 'OTHER_DOCUMENT' ? customLabel.trim() : '',
+        file: docFile,
+        onProgress: stats => setDocProgress({ ...stats, active: true }),
+        signal: controller.signal,
       })
-      setUploadedDocs(prev => [...prev, res.data?.document || { docType, fileName: docFile.name }])
+      setUploadedDocs(prev => [...prev, res.data?.document || { docType, customLabel, fileName: docFile.name }])
+      setDocDone({ fileName: docFile.name, durationMs: Math.round(performance.now() - started) })
       setDocFile(null)
+    } catch (err) {
+      if (err.name !== 'AbortError') setError(err.message)
+    } finally {
+      setBusy(false)
+      setDocProgress(null)
+    }
+  }
+
+  async function handleCustomFileUpload(fld, pickedFile) {
+    if (!token || !pickedFile) return
+    const key = fld.key
+    setError('')
+    setCustomFileProgress(prev => ({
+      ...prev,
+      [key]: { active: true, loaded: 0, total: pickedFile.size, percent: 0, speedBps: 0, elapsedSec: 0, stageLabel: `Uploading ${fld.label}...` },
+    }))
+    try {
+      const app = await ensureDraft()
+      const res = await uploadDirectDocument(token, {
+        applicationId: app.id,
+        docType: 'OTHER_DOCUMENT',
+        customLabel: fld.label || key,
+        file: pickedFile,
+        onProgress: stats => setCustomFileProgress(prev => ({ ...prev, [key]: { ...stats, active: true } })),
+      })
+      const doc = res.data?.document || { docType: 'OTHER_DOCUMENT', customLabel: fld.label, fileName: pickedFile.name }
+      setUploadedDocs(prev => [...prev, doc])
+      setCustomResponses(prev => ({ ...prev, [key]: pickedFile.name }))
     } catch (err) {
       setError(err.message)
     } finally {
-      setBusy(false)
+      setCustomFileProgress(prev => {
+        const next = { ...prev }
+        delete next[key]
+        return next
+      })
     }
   }
 
@@ -104,6 +194,9 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
     setError('')
     try {
       const app = await ensureDraft()
+      if (Object.keys(customResponses).length > 0) {
+        await syncCustomResponsesToDraft(app.id)
+      }
       const detail = await call('getApplication', { token, params: { application_id: app.id } })
       await call('submitApplication', {
         token,
@@ -123,11 +216,22 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
     }
   }
 
+  function isChecklistItemUploaded(item) {
+    return uploadedDocs.some(d => {
+      if (d.docType !== item.docType) return false
+      if (item.docType === 'OTHER_DOCUMENT' && (item.customLabel || item.label)) {
+        const target = (item.customLabel || item.label).trim().toLowerCase()
+        return (d.customLabel || '').trim().toLowerCase() === target
+      }
+      return true
+    })
+  }
+
   return (
     <div className="cs-section" style={{ display: 'grid', gap: 18 }}>
       <DoubleBezelCard
         title="Guided Scholarship Application Wizard"
-        subtitle={`Step ${step} of 4: Select Scheme, Verify Declarations, Upload Proof, Submit`}
+        subtitle={`Step ${step} of 4: Select Scheme, Declarations & Custom Questions, Upload Proof, Submit`}
         action={
           onboarding && !onboarding.isVerified ? (
             <button type="button" className="cs-button cs-small" onClick={() => onVerificationRequired?.()}>
@@ -170,10 +274,15 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                     />
                   </div>
                   {selectedScheme && (
-                    <div style={{ padding: 14, borderRadius: 14, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)', display: 'grid', gap: 6 }}>
+                    <div style={{ padding: 14, borderRadius: 14, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)', display: 'grid', gap: 8 }}>
                       <strong>{selectedScheme.title}</strong>
                       <span style={{ fontSize: 13 }}>{selectedScheme.benefit} | Cutoff: {selectedScheme.deadline}</span>
                       <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>{selectedScheme.description}</span>
+                      {schemeReqDocs.length > 0 && (
+                        <small style={{ color: 'var(--cs-accent-ink)', fontWeight: 600 }}>
+                          {schemeReqDocs.length} document checklist item(s){schemeCustomSteps.length ? ` · ${schemeCustomSteps.length} custom question step(s)` : ''}
+                        </small>
+                      )}
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -185,7 +294,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
               )}
 
               {step === 2 && (
-                <form onSubmit={handleStep2Next} style={{ display: 'grid', gap: 14 }}>
+                <form onSubmit={handleStep2Next} style={{ display: 'grid', gap: 16 }}>
                   <div className="cs-fields">
                     <div className="cs-input">
                       <label htmlFor={`${idPrefix}-pct`}>Declared percentage / CGPA equivalent (%)</label>
@@ -196,6 +305,92 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                       <input id={`${idPrefix}-inc`} type="number" min="0" required={Boolean(selectedScheme?.requiresIncomeCert)} value={form.declaredAnnualIncome} onChange={e => setForm({ ...form, declaredAnnualIncome: e.target.value })} />
                     </div>
                   </div>
+
+                  {schemeCustomSteps.map((st, sIdx) => (
+                    <div key={st.id || sIdx} style={{ display: 'grid', gap: 12, padding: 14, borderRadius: 14, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
+                      <div>
+                        <strong style={{ display: 'block', fontSize: 14 }}>{st.title}</strong>
+                        {st.description && <small style={{ color: 'var(--cs-muted)' }}>{st.description}</small>}
+                      </div>
+                      {(st.fields || []).map((fld, fIdx) => {
+                        const fieldId = `${idPrefix}-cf-${sIdx}-${fIdx}`
+                        const val = customResponses[fld.key]
+                        if (fld.type === 'checkbox') {
+                          return (
+                            <label key={fld.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(val)}
+                                required={Boolean(fld.required)}
+                                onChange={e => setCustomResponses(prev => ({ ...prev, [fld.key]: e.target.checked }))}
+                              />
+                              <span>{fld.label}{fld.required ? ' *' : ''}</span>
+                            </label>
+                          )
+                        }
+                        if (fld.type === 'select') {
+                          return (
+                            <div key={fld.key} className="cs-input">
+                              <label id={`${fieldId}-lbl`} htmlFor={fieldId}>{fld.label}{fld.required ? ' *' : ''}</label>
+                              <AriaListbox
+                                id={fieldId}
+                                labelId={`${fieldId}-lbl`}
+                                value={val || ''}
+                                options={(fld.options || []).map(o => ({ value: o, label: o }))}
+                                placeholder="Choose an option"
+                                onChange={nextVal => setCustomResponses(prev => ({ ...prev, [fld.key]: nextVal }))}
+                              />
+                            </div>
+                          )
+                        }
+                        if (fld.type === 'file') {
+                          return (
+                            <DropUploadField
+                              key={fld.key}
+                              id={fieldId}
+                              compact
+                              label={`${fld.label}${fld.required ? ' *' : ''}`}
+                              hint={val ? `Attached: ${val}` : 'Drop a PDF or scan, or click to browse'}
+                              accept="application/pdf,image/png,image/jpeg,image/webp"
+                              maxBytes={10 * 1024 * 1024}
+                              progress={customFileProgress[fld.key] || null}
+                              completedMeta={val ? { fileName: val } : null}
+                              onFileSelect={picked => handleCustomFileUpload(fld, picked)}
+                            />
+                          )
+                        }
+                        if (fld.type === 'textarea') {
+                          return (
+                            <div key={fld.key} className="cs-input">
+                              <label htmlFor={fieldId}>{fld.label}{fld.required ? ' *' : ''}</label>
+                              <textarea
+                                id={fieldId}
+                                rows={3}
+                                required={Boolean(fld.required)}
+                                placeholder={fld.placeholder || ''}
+                                value={val || ''}
+                                onChange={e => setCustomResponses(prev => ({ ...prev, [fld.key]: e.target.value }))}
+                              />
+                            </div>
+                          )
+                        }
+                        return (
+                          <div key={fld.key} className="cs-input">
+                            <label htmlFor={fieldId}>{fld.label}{fld.required ? ' *' : ''}</label>
+                            <input
+                              id={fieldId}
+                              type={fld.type === 'number' ? 'number' : fld.type === 'date' ? 'date' : 'text'}
+                              required={Boolean(fld.required)}
+                              placeholder={fld.placeholder || ''}
+                              value={val || ''}
+                              onChange={e => setCustomResponses(prev => ({ ...prev, [fld.key]: e.target.value }))}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ))}
+
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                     <button type="button" className="cs-button" onClick={() => setStep(1)}><ArrowLeft size={15} /> Back</button>
                     <button type="submit" className="cs-button cs-primary" disabled={!token || busy}>
@@ -207,6 +402,43 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
 
               {step === 3 && (
                 <div style={{ display: 'grid', gap: 14 }}>
+                  {schemeReqDocs.length > 0 && (
+                    <div style={{ display: 'grid', gap: 8, padding: 14, borderRadius: 14, background: '#fff', border: '1px solid var(--cs-line)' }}>
+                      <strong style={{ fontSize: 13.5 }}>Required & Recommended Documents Checklist</strong>
+                      {schemeReqDocs.map((reqDoc, idx) => {
+                        const isUploaded = isChecklistItemUploaded(reqDoc)
+                        return (
+                          <div key={`${reqDoc.docType}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)', flexWrap: 'wrap' }}>
+                            <div style={{ flex: 1, minWidth: 200 }}>
+                              <strong style={{ fontSize: 13 }}>{reqDoc.label || reqDoc.docType}</strong>
+                              <span style={{ marginLeft: 8 }} className={`cs-status ${reqDoc.required ? 'cs-attention' : ''}`}>
+                                {reqDoc.required ? 'Mandatory' : 'Optional'}
+                              </span>
+                              {reqDoc.reason && (
+                                <small style={{ display: 'block', color: 'var(--cs-muted)', marginTop: 2 }}>Why needed: {reqDoc.reason}</small>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <span className={`cs-status ${isUploaded ? 'cs-success' : ''}`}>
+                                {isUploaded ? 'Uploaded' : 'Pending'}
+                              </span>
+                              <button
+                                type="button"
+                                className="cs-button cs-small"
+                                onClick={() => {
+                                  setDocType(reqDoc.docType || 'OTHER_DOCUMENT')
+                                  setCustomLabel(reqDoc.docType === 'OTHER_DOCUMENT' ? (reqDoc.customLabel || reqDoc.label || '') : '')
+                                }}
+                              >
+                                Select
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+
                   <form onSubmit={handleUploadDoc} style={{ display: 'grid', gap: 12, padding: 14, borderRadius: 14, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
                     <div className="cs-fields">
                       <div className="cs-input">
@@ -215,23 +447,43 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                           id={`${idPrefix}-doc`}
                           labelId={`${idPrefix}-doc-lbl`}
                           value={docType}
-                          options={[
-                            { value: 'MARKSHEET_12TH', label: '12th Marksheet / Transcript' },
-                            { value: 'MARKSHEET_10TH', label: '10th Marksheet' },
-                            { value: 'INCOME_CERTIFICATE', label: 'Annual Income Certificate' },
-                            { value: 'CASTE_CERTIFICATE', label: 'Category Certificate' },
-                            { value: 'RESIDENCE_PROOF', label: 'Domicile / Residence Proof' },
-                          ]}
-                          onChange={setDocType}
+                          options={ALL_DOC_TYPES}
+                          onChange={val => {
+                            setDocType(val)
+                            if (val !== 'OTHER_DOCUMENT') setCustomLabel('')
+                          }}
                         />
                       </div>
-                      <div className="cs-input">
-                        <label htmlFor={`${idPrefix}-file`}>Select PDF, PNG, or JPEG</label>
-                        <input id={`${idPrefix}-file`} type="file" accept="application/pdf,image/png,image/jpeg" onChange={e => setDocFile(e.target.files?.[0] || null)} />
-                      </div>
+                      {docType === 'OTHER_DOCUMENT' && (
+                        <div className="cs-input">
+                          <label htmlFor={`${idPrefix}-clbl`}>Custom Document Title</label>
+                          <input
+                            id={`${idPrefix}-clbl`}
+                            value={customLabel}
+                            onChange={e => setCustomLabel(e.target.value)}
+                            placeholder="e.g. Prototype Abstract or Portfolio"
+                          />
+                        </div>
+                      )}
                     </div>
-                    <button type="submit" className="cs-button" disabled={!docFile || busy}>
-                      <CloudUpload size={15} /> {busy ? 'Uploading...' : 'Attach document to draft'}
+
+                    <DropUploadField
+                      id={`${idPrefix}-file`}
+                      label="Select or drag & drop PDF, PNG, JPEG, or WebP (max 10 MiB)"
+                      hint="Shows live transfer speed, elapsed time, and remaining time during upload"
+                      accept="application/pdf,image/png,image/jpeg,image/webp"
+                      maxBytes={10 * 1024 * 1024}
+                      file={docFile}
+                      disabled={busy}
+                      progress={docProgress}
+                      completedMeta={docDone}
+                      onFileSelect={picked => { setError(''); setDocDone(null); setDocFile(picked) }}
+                      onClear={() => setDocFile(null)}
+                      onCancelUpload={() => uploadAbortRef.current?.abort()}
+                    />
+
+                    <button type="submit" className="cs-button cs-primary" disabled={!docFile || busy} style={{ justifySelf: 'start' }}>
+                      <CloudUpload size={15} /> {busy ? 'Uploading document...' : 'Attach document to draft'}
                     </button>
                   </form>
 
@@ -239,7 +491,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                     <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                       {uploadedDocs.map((d, idx) => (
                         <li key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                          <FileCheck2 size={15} /> <strong>{d.docType}</strong>: {d.fileName}
+                          <FileCheck2 size={15} /> <strong>{d.customLabel || d.docType}:</strong> {d.fileName}
                         </li>
                       ))}
                     </ul>

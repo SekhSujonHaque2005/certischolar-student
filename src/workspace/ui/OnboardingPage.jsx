@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { CheckCircle2, CloudUpload, FileCheck2, ShieldCheck } from 'lucide-react'
 import { getOnboarding, submitOnboarding } from './accountApi.js'
+import DropUploadField from './DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, RiskBadge } from './RadixUI.jsx'
 
 const DOC_OPTIONS_BY_ROLE = {
@@ -35,7 +36,10 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
   const [declared, setDeclared] = useState({ fullName: runtime.claims?.name || '', department: '', percentage: '', annualIncome: '', organisationName: '', registrationId: '' })
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(null)
+  const [completedMeta, setCompletedMeta] = useState(null)
   const [error, setError] = useState('')
+  const abortRef = useRef(null)
 
   useEffect(() => {
     if (!token) return
@@ -51,8 +55,14 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
   async function handleSubmit(e) {
     e.preventDefault()
     if (!token || !file || busy) return
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    const started = performance.now()
     setBusy(true)
     setError('')
+    setCompletedMeta(null)
+    setUploadProgress({ active: true, loaded: 0, total: file.size, percent: 0, speedBps: 0, elapsedSec: 0, stageLabel: 'Uploading document...' })
     try {
       const updated = await submitOnboarding(token, {
         file,
@@ -62,15 +72,19 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
           percentage: declared.percentage ? Number(declared.percentage) : undefined,
           annualIncome: declared.annualIncome ? Number(declared.annualIncome) : undefined,
         },
+        onProgress: stats => setUploadProgress({ ...stats, active: true }),
+        signal: controller.signal,
       })
       setState(updated)
+      setCompletedMeta({ fileName: file.name, durationMs: Math.round(performance.now() - started) })
       setFile(null)
       onVerifiedChange?.(updated)
       runtime.refresh?.()
     } catch (err) {
-      setError(err.message)
+      if (err.name !== 'AbortError') setError(err.message)
     } finally {
       setBusy(false)
+      setUploadProgress(null)
     }
   }
 
@@ -154,16 +168,21 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
                 </div>
               )}
 
-              <div className="cs-input">
-                <label htmlFor={`${idPrefix}-file`}>Upload original PDF, PNG, JPEG, or WebP (max 5 MiB)</label>
-                <input
-                  id={`${idPrefix}-file`}
-                  type="file"
-                  required
-                  accept="application/pdf,image/png,image/jpeg,image/webp"
-                  onChange={e => setFile(e.target.files?.[0] || null)}
-                />
-              </div>
+              <DropUploadField
+                id={`${idPrefix}-file`}
+                label="Upload original PDF, PNG, JPEG, or WebP (max 5 MiB)"
+                hint="Drag and drop from your desktop or click to browse"
+                accept="application/pdf,image/png,image/jpeg,image/webp"
+                maxBytes={5 * 1024 * 1024}
+                file={file}
+                required
+                disabled={!token || busy}
+                progress={uploadProgress}
+                completedMeta={completedMeta}
+                onFileSelect={picked => { setError(''); setCompletedMeta(null); setFile(picked) }}
+                onClear={() => setFile(null)}
+                onCancelUpload={() => abortRef.current?.abort()}
+              />
 
               {error && <div className="cs-notice cs-error" role="alert">{error}</div>}
 

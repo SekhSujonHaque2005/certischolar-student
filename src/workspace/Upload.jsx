@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowUpFromLine, CloudUpload } from 'lucide-react'
+import { CloudUpload } from 'lucide-react'
 import config from './config.json'
 import { call } from './api.js'
 import { label } from './Fields.jsx'
+import DropUploadField from './ui/DropUploadField.jsx'
+import { computeTransferStats } from './ui/uploadUtils.js'
 import { AriaListbox } from './ui/RadixUI.jsx'
 
 const mimeTypes = ['application/pdf', 'image/png', 'image/jpeg']
@@ -35,7 +37,6 @@ export default function Upload({ context, runtime }) {
   const [state, setState] = useState(null)
   const controller = useRef(null)
   const working = useRef(null)
-  const fileInput = useRef(null)
   const ready = Boolean(runtime.token && context.params.application_id)
   const types = config.operations.uploadDocument?.body?.properties?.doc_type?.enum || []
   useEffect(() => () => controller.current?.abort(), [])
@@ -98,7 +99,8 @@ export default function Upload({ context, runtime }) {
       saveReceipt(scope, receipt)
       const params = { ...request.params, upload_id: session.id }
       let offset = session.nextOffset
-      setState({ busy: true, bytes: offset })
+      setState({ busy: true, bytes: offset, progress: computeTransferStats({ loaded: offset, total: file.size, startedAt: performance.now() }) })
+      const startedAt = performance.now()
       while (offset < file.size) {
         const end = Math.min(offset + session.chunkSize, file.size)
         const result = await call('putDocumentUploadChunk', {
@@ -106,16 +108,25 @@ export default function Upload({ context, runtime }) {
         })
         if (result.data?.nextOffset !== end) throw new Error('Upload progress changed. Resume the upload.')
         offset = end
-        setState({ busy: true, bytes: offset })
+        setState({
+          busy: true,
+          bytes: offset,
+          progress: {
+            ...computeTransferStats({ loaded: offset, total: file.size, startedAt }),
+            stageLabel: offset >= file.size ? 'Finalizing server verification...' : 'Uploading encrypted chunks...',
+          },
+        })
       }
       const etag = context.etags.getApplication
       await call('completeDocumentUpload', { ...request, params, etag })
       saveReceipt(scope, null)
       working.current = null
       if (!active.signal.aborted) {
-        setState({ done: true })
+        setState({
+          done: true,
+          completedMeta: { fileName: file.name, durationMs: Math.round(performance.now() - startedAt) },
+        })
         setFile(null)
-        if (fileInput.current) fileInput.current.value = ''
         runtime.refresh()
       }
     } catch (error) {
@@ -160,20 +171,28 @@ export default function Upload({ context, runtime }) {
             }}
           />
         </div>
-        <div className="cs-input">
-          <label htmlFor={field + '-file'}>Original document</label>
-          <input ref={fileInput} id={field + '-file'} type="file" accept={mimeTypes.join(',')} required
-            onChange={event => { setState(null); setFile(event.target.files[0] || null) }} />
-          <small>PDF, PNG, or JPEG up to 10 MiB</small>
+        <div className="cs-full">
+          <DropUploadField
+            id={field + '-file'}
+            label="Original document"
+            hint="PDF, PNG, or JPEG up to 10 MiB"
+            accept={mimeTypes.join(',')}
+            maxBytes={byteLimit}
+            file={file}
+            required
+            disabled={!ready || state?.busy}
+            progress={state?.busy ? (state.progress || { active: true, loaded: state.bytes || 0, total: file?.size || 1, percent: file ? Math.floor((state.bytes || 0) / file.size * 100) : 0 }) : null}
+            completedMeta={state?.done ? state.completedMeta : null}
+            onFileSelect={picked => { setState(null); setFile(picked) }}
+            onClear={() => { setState(null); setFile(null) }}
+            onCancelUpload={() => controller.current?.abort()}
+          />
         </div>
       </div>
       <button className="cs-button cs-primary" type="submit" disabled={!file}><CloudUpload size={16} />
         {state?.error && working.current?.id ? 'Resume upload' : 'Upload file'}</button>
       {working.current?.id && <button className="cs-button" type="button" onClick={cancel}>Cancel staged upload</button>}
     </fieldset>
-    {state?.busy && <div className="cs-upload-progress" role="status"><ArrowUpFromLine size={17} />
-      <progress aria-label="File upload progress" value={state.bytes} max={file?.size || 1} />
-      <span>{file ? Math.floor(state.bytes / file.size * 100) : 0}%</span></div>}
     {state?.error && <div role="alert" className="cs-notice cs-error">{state.error}{state.requestId && <small>Request ID {state.requestId}</small>}</div>}
     {state?.canceled && <div role="status" className="cs-notice">Staged upload canceled.</div>}
     {state?.done && <div role="status" className="cs-notice cs-success">Document received by Core. Processing status appears in document history.</div>}

@@ -2,6 +2,7 @@ import { createContext, useContext, useId } from 'react'
 import { Plus, X } from 'lucide-react'
 import { getValue, resolveSchema } from './api.js'
 import AiDraftButton from './ui/AiDraftButton.jsx'
+import DropUploadField from './ui/DropUploadField.jsx'
 import { AriaListbox } from './ui/RadixUI.jsx'
 
 export const WorkspaceTokenContext = createContext('')
@@ -218,9 +219,15 @@ function Field({ name, spec, required, value, onChange }) {
       options={field.enum.map(option => ({ value: option, label: label(option) }))}
       placeholder={`Select ${title.toLowerCase()}`}
       onChange={val => onChange(val)}
-    /> : binary ? <input {...shared} type="file"
-      accept={name === 'file' ? 'application/pdf,image/png,image/jpeg' : undefined}
-      onChange={event => onChange(event.target.files[0])} />
+    /> : binary ? <DropUploadField
+      id={htmlId}
+      compact
+      file={value instanceof File ? value : null}
+      accept={name === 'file' ? 'application/pdf,image/png,image/jpeg,image/webp' : undefined}
+      maxBytes={10 * 1024 * 1024}
+      onFileSelect={picked => onChange(picked)}
+      onClear={() => onChange(undefined)}
+    />
       : multiline ? <textarea {...shared} rows={isJson(field) ? 6 : 3} value={value ?? ''}
         maxLength={field.maxLength} spellCheck={!isJson(field)} onChange={event => onChange(event.target.value)} />
         : <input {...shared} value={value ?? ''} type={number ? 'number' : field.format === 'date' ? 'date'

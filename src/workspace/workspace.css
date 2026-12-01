@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..900&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 .cs-shell {
   --cs-bg: #f4f4f5;
@@ -27,7 +27,7 @@
   min-height: 100dvh;
   background: var(--cs-bg);
   color: var(--cs-ink);
-  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 14px;
   line-height: 1.5;
   font-feature-settings: 'cv03' on, 'cv04' on, 'cv09' on, 'cv11' on;
@@ -66,7 +66,7 @@
 .cs-brand-svg { width: 32px; height: 32px; flex: 0 0 32px; transition: transform 0.3s var(--cs-ease); }
 .cs-brand:hover .cs-brand-svg { transform: scale(1.06); }
 .cs-brand-copy { display: grid; }
-.cs-brand-copy strong { font-family: 'Manrope', sans-serif; font-size: 17px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: var(--cs-ink); }
+.cs-brand-copy strong { font-family: 'Lora', Georgia, serif; font-size: 17px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: var(--cs-ink); }
 .cs-brand-copy small { margin-top: 2px; color: var(--cs-muted); font-size: 11px; font-weight: 600; }
 
 .cs-nav-search {
@@ -213,7 +213,7 @@
   text-transform: uppercase;
 }
 .cs-page-head h1 {
-  font-family: 'Manrope', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-weight: 700;
   font-size: clamp(2.1rem, 4.2vw, 3.1rem);
   letter-spacing: -0.035em;
