@@ -160,7 +160,16 @@ async function revisionFor(block, op, context, token, signal) {
   return undefined
 }
 
-function QueryForm({ op, values, onApply, fixed = EMPTY }) {
+function QueryForm({
+  op,
+  values,
+  onApply,
+  fixed = EMPTY,
+  submitLabel = 'Apply filters',
+  submitIcon = null,
+  primary = false,
+  disabled = false,
+}) {
   const searchId = useId()
   const params = op.params.filter(param => param.in === 'query' && !['limit', 'offset'].includes(param.name)
     && !Object.hasOwn(fixed, param.name))
@@ -170,6 +179,7 @@ function QueryForm({ op, values, onApply, fixed = EMPTY }) {
   if (!params.length) return null
   function submit(event) {
     event.preventDefault()
+    if (disabled) return
     const form = new FormData(event.currentTarget)
     onApply({ ...Object.fromEntries(form.entries()), ...enumValues })
   }
@@ -186,14 +196,16 @@ function QueryForm({ op, values, onApply, fixed = EMPTY }) {
           options={[{ value: '', label: 'Any' }, ...field.enum.map(value => ({ value, label: label(value) }))]}
           onChange={val => setEnumValues(prev => ({ ...prev, [param.name]: val }))}
         /> : <input id={id} name={param.name} type={type} maxLength={field.maxLength}
-          defaultValue={values[param.name] ?? ''} required={param.required} />}
+          defaultValue={values[param.name] ?? ''} required={param.required} disabled={disabled} />}
       </div>
     })}
-    <button className="cs-button" type="submit"><Search size={16} /> Apply filters</button>
+    <button className={`cs-button${primary ? ' cs-primary' : ''}`} type="submit" disabled={disabled}>
+      {submitIcon ?? <Search size={16} />} {submitLabel}
+    </button>
   </form>
 }
 
-function FileAction({ block, op, context, runtime }) {
+function FileAction({ block, op, context, runtime, top = false }) {
   const [state, setState] = useState(null)
   const controller = useRef(null)
   useEffect(() => () => controller.current?.abort(), [])
@@ -232,8 +244,21 @@ function FileAction({ block, op, context, runtime }) {
   }
   const query = op.params.some(item => item.in === 'query')
   return <div className={block.preview ? 'cs-preview' : 'cs-file'}>
-    {query ? <><h3>{block.label || op.label}</h3><QueryForm op={op} values={EMPTY} onApply={getFile} /></> :
-      <button className="cs-button" type="button" disabled={!ready || state?.pending} onClick={() => getFile()}>
+    {!ready && <Notice>{op.auth && !runtime.token ? 'Sign in to download this report.' : 'Open the related record first.'}</Notice>}
+    {query ? <>
+      {!top && <h3>{block.label || op.label}</h3>}
+      {top && op.label && <p className="cs-help" style={{ margin: 0 }}>{op.label}</p>}
+      <QueryForm
+        op={op}
+        values={EMPTY}
+        onApply={getFile}
+        primary
+        disabled={!ready || state?.pending}
+        submitIcon={<ArrowDownToLine size={15} />}
+        submitLabel={state?.pending ? 'Preparing CSV...' : 'Download CSV'}
+      />
+    </> :
+      <button className="cs-button cs-primary" type="button" disabled={!ready || state?.pending} onClick={() => getFile()}>
         {block.preview ? <FileText size={16} /> : <ArrowDownToLine size={16} />}
         {state?.pending ? 'Retrieving file…' : (block.label || op.label)}
       </button>}
@@ -433,7 +458,7 @@ export function Block({ block, context, runtime, top = false, initiallyOpen = fa
   const control = block.id === 'resumableUpload' ? <Suspense fallback={<Notice>Loading upload form…</Notice>}>
     <Upload context={context} runtime={runtime} /></Suspense> :
     block.virtual ? <Virtual block={block} context={context} runtime={runtime} /> :
-    op.binary ? <FileAction block={block} op={op} context={context} runtime={runtime} /> :
+    op.binary ? <FileAction block={block} op={op} context={context} runtime={runtime} top={top} /> :
       op.method === 'GET' ? <Resource block={block} op={op} context={context} runtime={runtime} /> :
         <Mutation block={block} op={op} context={context} runtime={runtime} />
   if (op?.binary && !top) return control
