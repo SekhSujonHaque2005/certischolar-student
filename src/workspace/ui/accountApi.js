@@ -1,3 +1,5 @@
+import { detectDocumentInfo } from './DocumentViewer.jsx'
+
 export function apiOrigin() {
   const configured = import.meta.env.VITE_CORE_API_URL
   if (!configured) return window.location.origin
@@ -86,4 +88,22 @@ export async function fetchAuthBlobUrl(token, path) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const blob = await res.blob()
   return URL.createObjectURL(blob)
+}
+
+export async function fetchAuthDocument(token, path, { fileName = '', mimeType = '' } = {}) {
+  const url = new URL(path, apiOrigin())
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, credentials: 'omit' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const blob = await res.blob()
+  const info = await detectDocumentInfo(blob, {
+    fallbackName: fileName,
+    fallbackMime: mimeType,
+    headers: res.headers,
+  })
+  return {
+    blob,
+    url: URL.createObjectURL(blob),
+    fileName: info.fileName,
+    mimeType: info.mimeType,
+  }
 }

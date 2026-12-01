@@ -80,7 +80,7 @@ export async function call(id, { token, params = {}, query = {}, body, etag, key
   if (!json && !op.binary && response.status !== 204) {
     throw new Error('Core returned an unexpected response. Check the API origin.')
   }
-  return { data, etag: response.headers.get('ETag') }
+  return { data, etag: response.headers.get('ETag'), headers: response.headers }
 }
 
 export function saveFile(blob, filename) {

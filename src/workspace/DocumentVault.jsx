@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
-import { FileCheck2, FolderLock } from 'lucide-react'
+import { ArrowDownToLine, Eye, FileCheck2, FolderLock } from 'lucide-react'
+import { call, saveFile } from './api.js'
 import { listDocumentVault } from './ui/accountApi.js'
-import { DoubleBezelCard } from './ui/RadixUI.jsx'
+import DocumentViewer, { detectDocumentInfo } from './ui/DocumentViewer.jsx'
+import { DoubleBezelCard, RadixDialog } from './ui/RadixUI.jsx'
 
 export default function DocumentVault({ runtime }) {
   const token = runtime.token
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [viewerOpen, setViewerOpen] = useState(false)
+  const [viewerDoc, setViewerDoc] = useState(null)
+  const [viewerError, setViewerError] = useState('')
+  const [busyId, setBusyId] = useState('')
 
   useEffect(() => {
     if (!token) {
@@ -18,6 +24,38 @@ export default function DocumentVault({ runtime }) {
       .finally(() => setLoading(false))
   }, [token, runtime.epoch])
 
+  async function openDocument(doc, { downloadOnly = false } = {}) {
+    if (!token || !doc?.id || busyId) return
+    setBusyId(doc.id)
+    setViewerError('')
+    try {
+      const res = await call('downloadDocument', { token, params: { document_id: doc.id } })
+      if (!(res.data instanceof Blob)) throw new Error('File stream unavailable.')
+      const info = await detectDocumentInfo(res.data, {
+        fallbackName: doc.fileName,
+        fallbackMime: doc.mimeType,
+        headers: res.headers,
+      })
+      if (downloadOnly) {
+        saveFile(res.data, info.fileName)
+        return
+      }
+      if (viewerDoc?.url) URL.revokeObjectURL(viewerDoc.url)
+      setViewerDoc({
+        blob: res.data,
+        url: URL.createObjectURL(res.data),
+        fileName: info.fileName,
+        mimeType: info.mimeType,
+        docType: doc.docType,
+      })
+      setViewerOpen(true)
+    } catch (err) {
+      setViewerError(err.message || 'Unable to open document.')
+    } finally {
+      setBusyId('')
+    }
+  }
+
   return (
     <div className="cs-section" style={{ display: 'grid', gap: 18 }}>
       <DoubleBezelCard
@@ -25,6 +63,7 @@ export default function DocumentVault({ runtime }) {
         subtitle="Deduplicated certificates stored cleanly across applications with OCR verification status"
         action={<FolderLock size={19} aria-hidden="true" />}
       >
+        {viewerError && <div className="cs-notice cs-error" style={{ marginBottom: 10 }}>{viewerError}</div>}
         {loading ? (
           <p className="cs-muted">Loading vault records...</p>
         ) : docs.length ? (
@@ -53,9 +92,25 @@ export default function DocumentVault({ runtime }) {
                     </span>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span className="cs-pill">OCR {Math.round((doc.aggregateConfidence || 0) * 100)}%</span>
                   <span className={`cs-status ${doc.status === 'VERIFIED' ? 'cs-success' : 'cs-attention'}`}>{doc.status}</span>
+                  <button
+                    type="button"
+                    className="cs-button cs-small"
+                    disabled={busyId === doc.id}
+                    onClick={() => openDocument(doc)}
+                  >
+                    <Eye size={14} /> {busyId === doc.id ? 'Opening...' : 'View'}
+                  </button>
+                  <button
+                    type="button"
+                    className="cs-button cs-small"
+                    disabled={busyId === doc.id}
+                    onClick={() => openDocument(doc, { downloadOnly: true })}
+                  >
+                    <ArrowDownToLine size={14} /> Download
+                  </button>
                 </div>
               </div>
             ))}
@@ -66,6 +121,29 @@ export default function DocumentVault({ runtime }) {
           </p>
         )}
       </DoubleBezelCard>
+
+      <RadixDialog
+        open={viewerOpen}
+        onOpenChange={open => {
+          setViewerOpen(open)
+          if (!open && viewerDoc?.url) {
+            URL.revokeObjectURL(viewerDoc.url)
+            setViewerDoc(null)
+          }
+        }}
+        title={viewerDoc?.fileName || 'Document Viewer'}
+        subtitle={viewerDoc?.docType || ''}
+      >
+        {viewerDoc && (
+          <DocumentViewer
+            blob={viewerDoc.blob}
+            blobUrl={viewerDoc.url}
+            fileName={viewerDoc.fileName}
+            mimeType={viewerDoc.mimeType}
+            minHeight={360}
+          />
+        )}
+      </RadixDialog>
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { decodeValue, defaults, Fields, formSchema, label } from './Fields.jsx'
 import { AriaListbox } from './ui/RadixUI.jsx'
 import ApplicationTrack from './ApplicationTrack.jsx'
 import ApplicationChat from './ui/ApplicationChat.jsx'
+import DocumentViewer, { detectDocumentInfo } from './ui/DocumentViewer.jsx'
 import EligibilityCheck from './EligibilityCheck.jsx'
 
 const EMPTY = {}
@@ -204,13 +205,17 @@ function FileAction({ block, op, context, runtime }) {
     controller.current = active
     setState({ pending: true })
     try {
-      const { data } = await call(block.id, { token: runtime.token, params: context.params, query, signal: active.signal })
+      const { data, headers } = await call(block.id, { token: runtime.token, params: context.params, query, signal: active.signal })
       if (active.signal.aborted) return
       if (!(data instanceof Blob)) throw new Error('Core did not return a file.')
-      const mime = data.type.split(';')[0]
-      const extension = ({ 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'text/csv': 'csv' })[mime] || 'bin'
-      const name = context.row?.fileName || `certischolar-${block.id}.${extension}`
-      if (block.preview && ['application/pdf', 'image/png', 'image/jpeg'].includes(mime)) {
+      const info = await detectDocumentInfo(data, {
+        fallbackName: context.row?.fileName || context.row?.name || '',
+        fallbackMime: context.row?.mimeType || '',
+        headers,
+      })
+      const mime = info.mimeType
+      const name = info.fileName
+      if (block.preview && ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(mime)) {
         setState({ file: data, url: URL.createObjectURL(data), mime, name })
       } else {
         saveFile(data, name)
@@ -234,15 +239,15 @@ function FileAction({ block, op, context, runtime }) {
       </button>}
     {state?.error && <ErrorNotice error={state.error} />}
     {state?.saved && <p role="status" className="cs-help">Download started.</p>}
-    {state?.url && <>
-      {state.mime === 'application/pdf'
-        ? <><iframe title={state.name} src={state.url} sandbox="" />
-          <a className="cs-button cs-small" href={state.url} target="_blank" rel="noopener noreferrer">Open PDF in a new tab</a></>
-        : <img alt="Original uploaded document" src={state.url} />}
-      <button className="cs-button cs-small" type="button" onClick={() => saveFile(state.file, state.name)}>
-        <ArrowDownToLine size={15} /> Download
-      </button>
-    </>}
+    {state?.url && (
+      <DocumentViewer
+        blob={state.file}
+        blobUrl={state.url}
+        fileName={state.name}
+        mimeType={state.mime}
+        minHeight={300}
+      />
+    )}
   </div>
 }
 
