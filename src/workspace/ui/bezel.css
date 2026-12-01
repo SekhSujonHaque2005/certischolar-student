@@ -292,3 +292,38 @@
 .gz-ai-btn:hover:not(:disabled) {
   border-color: var(--cs-accent);
 }
+
+.gz-empty-scenario {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 20px 14px;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.72);
+  border: 1px dashed rgba(15, 23, 42, 0.12);
+}
+
+.gz-empty-scenario.is-compact {
+  padding: 14px 12px;
+  gap: 8px;
+}
+
+.gz-empty-copy {
+  display: grid;
+  gap: 3px;
+  max-width: 34ch;
+}
+
+.gz-empty-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cs-ink, #171717);
+}
+
+.gz-empty-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--cs-muted, #6b7280);
+}
