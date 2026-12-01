@@ -1,6 +1,8 @@
 /* Glazzarto Double-Bezel Shell + Card System & Radix UI Accessible Primitives */
 
 .gz-card-shell {
+  min-width: 0;
+  box-sizing: border-box;
   padding: 3px;
   border-radius: 22px;
   background: var(--gz-shell-bg, rgba(255, 255, 255, 0.56));
@@ -11,6 +13,8 @@
 }
 
 .gz-card {
+  min-width: 0;
+  box-sizing: border-box;
   background: var(--gz-card-bg, #ffffff);
   border: 1px solid var(--gz-card-border, rgba(255, 255, 255, 0.92));
   border-radius: 19px;
@@ -40,6 +44,8 @@
 
 .gz-card-body {
   padding: 18px 20px 20px;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 /* Custom ARIA Listbox (no native select controls) */
@@ -385,6 +391,10 @@
 
 .gz-dropzone {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   border: 1.5px dashed rgba(23, 23, 23, 0.24);
   border-radius: 14px;
   background: rgba(248, 250, 252, 0.85);
@@ -445,14 +455,20 @@
 }
 
 .gz-dropzone-info {
-  flex: 1 1 180px;
+  flex: 1 1 150px;
   min-width: 0;
   display: grid;
   gap: 3px;
 }
 
-.gz-dropzone-info strong,
-.gz-dropzone-prompt strong {
+.gz-dropzone-prompt > div {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.gz-dropzone-info strong {
   display: block;
   font-size: 13.5px;
   font-weight: 700;
@@ -460,6 +476,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gz-dropzone-prompt strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--cs-ink, #171717);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .gz-dropzone-info small,
