@@ -120,9 +120,9 @@ export default function Workspace({ session, signOut }) {
                 <details className="cs-account">
                   <summary><span className="cs-avatar">{identity.slice(0, 2).toUpperCase()}</span><span>{identity}</span><ChevronDown size={14} /></summary>
                   <div className="cs-account-menu">
-                    <a className="cs-account-link" href="#/profile"><User size={14} /> Profile</a>
-                    <a className="cs-account-link" href="#/settings"><Settings2 size={14} /> Settings</a>
-                    <a className="cs-account-link" href="#/onboarding"><ShieldCheck size={14} /> Verification</a>
+                    <a className="cs-account-link" href="#/profile" onClick={e => { const d = e.currentTarget.closest('details'); if (d) d.open = false }}><User size={15} /><span>Profile</span></a>
+                    <a className="cs-account-link" href="#/settings" onClick={e => { const d = e.currentTarget.closest('details'); if (d) d.open = false }}><Settings2 size={15} /><span>Settings</span></a>
+                    <a className="cs-account-link" href="#/onboarding" onClick={e => { const d = e.currentTarget.closest('details'); if (d) d.open = false }}><ShieldCheck size={15} /><span>Verification</span></a>
                     {signOut}
                   </div>
                 </details>

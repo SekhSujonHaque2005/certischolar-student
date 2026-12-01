@@ -180,28 +180,34 @@
 .cs-avatar { width: 32px; height: 32px; border-radius: 9999px; background: #171717; color: #ffffff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .cs-account-menu {
   position: absolute;
-  z-index: 5;
+  z-index: 40;
   right: 0;
-  top: calc(100% + 9px);
-  min-width: 176px;
-  padding: 10px;
+  top: calc(100% + 10px);
+  min-width: 196px;
+  padding: 6px;
   display: grid;
-  gap: 6px;
+  gap: 2px;
   border-radius: 16px;
   border: 1px solid var(--cs-line);
   background: var(--cs-paper);
   box-shadow: 0 18px 40px -12px rgba(23, 23, 23, 0.16);
 }
 .cs-account-link {
-  display: block;
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
   border-radius: 10px;
   text-decoration: none;
   font-size: 13px;
   font-weight: 600;
   color: var(--cs-ink);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-.cs-account-link:hover { background: var(--cs-bg); }
+.cs-account-link svg { flex-shrink: 0; color: var(--cs-muted); }
+.cs-account-link:hover { background: var(--cs-bg); color: var(--cs-accent-ink); }
+.cs-account-link:hover svg { color: var(--cs-accent-ink); }
 
 .cs-main { margin-inline: auto; max-width: 1460px; padding: 30px clamp(17px, 4vw, 44px) 60px; }
 .cs-page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
