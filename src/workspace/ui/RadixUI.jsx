@@ -38,7 +38,7 @@ export function AriaListbox({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [typeahead, setTypeahead] = useState('')
-  const [coords, setCoords] = useState({ top: 0, left: 0, width: 220 })
+  const [coords, setCoords] = useState({ top: 0, bottom: null, left: 0, width: 220 })
   const wrapRef = useRef(null)
   const triggerRef = useRef(null)
   const menuRef = useRef(null)
@@ -50,13 +50,14 @@ export function AriaListbox({
     if (!open || !triggerRef.current) return
     function syncRect() {
       const rect = triggerRef.current.getBoundingClientRect()
-      const spaceBelow = window.innerHeight - rect.bottom
-      const openUpward = spaceBelow < 220 && rect.top > 220
-      setCoords({
-        top: openUpward ? Math.max(8, rect.top - 226) : rect.bottom + 6,
-        left: rect.left,
-        width: rect.width,
-      })
+      const estHeight = Math.min(260, Math.max(52, options.length * 40 + 14))
+      const spaceBelow = window.innerHeight - rect.bottom - 12
+      const openUpward = spaceBelow < estHeight && rect.top > estHeight + 12
+      setCoords(
+        openUpward
+          ? { top: null, bottom: window.innerHeight - rect.top + 6, left: rect.left, width: rect.width }
+          : { top: rect.bottom + 6, bottom: null, left: rect.left, width: rect.width },
+      )
     }
     syncRect()
     window.addEventListener('scroll', syncRect, true)
@@ -65,7 +66,7 @@ export function AriaListbox({
       window.removeEventListener('scroll', syncRect, true)
       window.removeEventListener('resize', syncRect)
     }
-  }, [open])
+  }, [open, options.length])
 
   useEffect(() => {
     if (!open) return
@@ -137,7 +138,14 @@ export function AriaListbox({
         aria-controls={open ? listId : undefined}
         aria-labelledby={labelId ? `${labelId} ${id}` : undefined}
         disabled={disabled}
-        onClick={() => !disabled && setOpen(v => !v)}
+        onClick={() => {
+          if (disabled) return
+          if (!open) {
+            const idx = Math.max(0, options.findIndex(o => String(o.value) === String(value)))
+            setActiveIndex(idx)
+          }
+          setOpen(v => !v)
+        }}
         onKeyDown={handleKeyDown}
       >
         <span>{selected ? selected.label : placeholder}</span>
@@ -149,7 +157,11 @@ export function AriaListbox({
           id={listId}
           role="listbox"
           className="gz-listbox-menu"
-          style={{ top: coords.top, left: coords.left, width: coords.width }}
+          style={{
+            ...(coords.top !== null ? { top: coords.top } : { bottom: coords.bottom }),
+            left: coords.left,
+            width: coords.width,
+          }}
           aria-activedescendant={`${listId}-opt-${activeIndex}`}
         >
           {options.map((opt, idx) => {
@@ -161,6 +173,7 @@ export function AriaListbox({
                 role="option"
                 aria-selected={isSelected}
                 className={`gz-listbox-option${idx === activeIndex ? ' is-active' : ''}`}
+                onMouseDown={e => e.preventDefault()}
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => selectIndex(idx)}
               >
@@ -170,41 +183,63 @@ export function AriaListbox({
             )
           })}
         </ul>,
-        document.body
+        wrapRef.current?.closest('.cs-shell') || document.body
       )}
     </div>
   )
 }
 
 export function RadixDialog({ open, onOpenChange, title, subtitle, drawer = false, children }) {
+  const anchorRef = useRef(null)
+  const [container, setContainer] = useState(null)
+
+  useLayoutEffect(() => {
+    setContainer(anchorRef.current?.closest('.cs-shell') || document.body)
+  }, [open])
+
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="gz-dialog-overlay" />
-        <Dialog.Content className={drawer ? 'gz-drawer-content' : 'gz-dialog-content'}>
-          <div className="gz-drawer-inner">
-            <header className="gz-card-head">
-              <div>
-                <Dialog.Title asChild>
-                  <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{title}</h2>
-                </Dialog.Title>
-                {subtitle && (
-                  <Dialog.Description asChild>
-                    <p style={{ marginTop: 2, fontSize: 13, color: 'var(--cs-muted)' }}>{subtitle}</p>
-                  </Dialog.Description>
-                )}
-              </div>
-              <Dialog.Close asChild>
-                <button type="button" className="cs-icon-button" aria-label="Close panel">
-                  <X size={18} />
-                </button>
-              </Dialog.Close>
-            </header>
-            <div className="gz-drawer-body">{children}</div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <>
+      <span ref={anchorRef} hidden aria-hidden="true" />
+      <Dialog.Root open={open} onOpenChange={onOpenChange}>
+        <Dialog.Portal container={container || undefined}>
+          <Dialog.Overlay className="gz-dialog-overlay" />
+          <Dialog.Content
+            className={drawer ? 'gz-drawer-content' : 'gz-dialog-content'}
+            onPointerDownOutside={e => {
+              if (e.target instanceof Element && e.target.closest('.gz-listbox-menu')) {
+                e.preventDefault()
+              }
+            }}
+            onInteractOutside={e => {
+              if (e.target instanceof Element && e.target.closest('.gz-listbox-menu')) {
+                e.preventDefault()
+              }
+            }}
+          >
+            <div className="gz-drawer-inner">
+              <header className="gz-card-head">
+                <div>
+                  <Dialog.Title asChild>
+                    <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{title}</h2>
+                  </Dialog.Title>
+                  {subtitle && (
+                    <Dialog.Description asChild>
+                      <p style={{ marginTop: 2, fontSize: 13, color: 'var(--cs-muted)' }}>{subtitle}</p>
+                    </Dialog.Description>
+                  )}
+                </div>
+                <Dialog.Close asChild>
+                  <button type="button" className="cs-icon-button" aria-label="Close panel">
+                    <X size={18} />
+                  </button>
+                </Dialog.Close>
+              </header>
+              <div className="gz-drawer-body">{children}</div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   )
 }
 
