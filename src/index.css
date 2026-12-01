@@ -9,5 +9,5 @@ body {
   font-family: var(--font-sans);
   background-color: #fbfbfc;
   color: #16171b;
-  overflow-x: hidden;
+  overflow-x: clip;
 }

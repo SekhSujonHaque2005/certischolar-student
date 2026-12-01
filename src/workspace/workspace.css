@@ -51,6 +51,8 @@
   position: sticky;
   top: 0;
   height: 100dvh;
+  max-height: 100dvh;
+  align-self: start;
   min-height: 0;
   background: var(--cs-nav);
   border-right: 1px solid var(--cs-nav-line);
