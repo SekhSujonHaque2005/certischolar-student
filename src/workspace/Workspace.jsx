@@ -1,231 +1,165 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
-import { Bell, ChevronDown, ChevronRight, CircleHelp, FileCheck2, FileClock, Files, GraduationCap, House, LayoutGrid,
-  ListChecks, Menu, Search, Settings2, ShieldCheck, User, X } from 'lucide-react'
+import { MotionConfig } from 'framer-motion'
+import { ChevronDown, Menu, Search, Settings2, ShieldCheck, User, X } from 'lucide-react'
 import BrandMark from './BrandMark.jsx'
 import config from './config.json'
+import { WorkspaceTokenContext } from './Fields.jsx'
 import { Notice } from './Resources.jsx'
+import { getOnboarding } from './ui/accountApi.js'
+import GlobalSearch from './ui/GlobalSearch.jsx'
+import NotificationBell from './ui/NotificationBell.jsx'
+import VerificationGateModal from './ui/VerificationGateModal.jsx'
 import './workspace.css'
 
 const Overview = lazy(() => import('./Overview.jsx'))
 const Section = lazy(() => import('./Section.jsx'))
-const ProfileSettings = lazy(() => import('./ProfileSettings.jsx'))
+const ApplyWizard = lazy(() => import('./ApplyWizard.jsx'))
+const CatalogExplorer = lazy(() => import('./CatalogExplorer.jsx'))
+const DocumentVault = lazy(() => import('./DocumentVault.jsx'))
+const OnboardingPage = lazy(() => import('./ui/OnboardingPage.jsx'))
+const ProfilePage = lazy(() => import('./ui/ProfilePage.jsx'))
+const SettingsPage = lazy(() => import('./ui/SettingsPage.jsx'))
 
-const EASE = [0.22, 1, 0.36, 1]
-const home = { slug: '', title: 'Overview', lead: config.description }
-const profileSection = {
-  slug: 'profile',
-  title: 'Profile and settings',
-  lead: 'Review your account identity, security access, and workspace display preferences.',
-}
-const allSections = [...config.sections, profileSection]
+const customPages = [
+  { slug: 'apply', title: 'Apply', lead: 'Guided 4-step scholarship submission with AI drafting and proof upload.' },
+  { slug: 'scholarships', title: 'Catalog', lead: 'Explore open LPU & CSR scholarships with live eligibility fit scores.' },
+  { slug: 'applications', title: 'Applications', lead: 'Track OCR verification, reviewer messages, and award status.' },
+  { slug: 'vault', title: 'Vault', lead: 'Review deduplicated uploaded verification documents.' },
+  { slug: 'onboarding', title: 'Verification', lead: 'Complete Student ID upload and institutional Admin KYC approval.' },
+  { slug: 'profile', title: 'Profile', lead: 'Manage academic profile, completeness advisor, and photo.' },
+  { slug: 'settings', title: 'Settings', lead: 'Update language, accessibility scale, notification alerts, and password.' },
+]
 
-const query = window.matchMedia('(max-width: 800px)')
-const icons = {
-  applications: Files, scholarships: GraduationCap, documents: Files, awards: ShieldCheck, tasks: ListChecks, marketplace: LayoutGrid, passport: ShieldCheck,
-  support: CircleHelp, preferences: Settings2, inbox: Bell, cases: FileCheck2, appeals: FileClock,
-  passports: ShieldCheck, organizations: LayoutGrid, listings: GraduationCap, evidence: Files, schemes: GraduationCap, cycles: FileClock,
-  staff: ShieldCheck, policy: Files, verification: FileCheck2, sources: Search, moderation: FileCheck2,
-  partners: LayoutGrid, audit: ListChecks, settings: Settings2, operations: FileCheck2, profile: User,
-}
+const allNav = [
+  { slug: '', title: 'Overview', lead: config.description },
+  ...customPages,
+  ...config.sections.filter(s => !customPages.some(c => c.slug === s.slug)),
+]
 
-const subscribeRoute = callback => {
-  window.addEventListener('hashchange', callback)
-  return () => window.removeEventListener('hashchange', callback)
-}
+const subscribeRoute = cb => { window.addEventListener('hashchange', cb); return () => window.removeEventListener('hashchange', cb) }
 const getRoute = () => window.location.hash
-const subscribeLayout = callback => {
-  query.addEventListener('change', callback)
-  return () => query.removeEventListener('change', callback)
-}
-const isMobile = () => query.matches
-
-function loadDisplayPrefs() {
-  try {
-    const raw = window.localStorage.getItem('cs-portal-display')
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      return {
-        fontScale: [90, 100, 110].includes(parsed.fontScale) ? parsed.fontScale : 100,
-        density: parsed.density === 'compact' ? 'compact' : 'comfortable',
-      }
-    }
-  } catch { /* Fallback to defaults when storage is unavailable. */ }
-  return { fontScale: 100, density: 'comfortable' }
-}
 
 export default function Workspace({ session, signOut }) {
   const hash = useSyncExternalStore(subscribeRoute, getRoute)
-  const [section, intent] = hash.replace(/^#\/?/, '').split('?')
-  const route = section.replace(/\/$/, '')
-  const mobile = useSyncExternalStore(subscribeLayout, isMobile)
-  const active = route ? allSections.find(item => item.slug === route) : home
+  const [rawSection, rawQuery] = hash.replace(/^#\/?/, '').split('?')
+  const route = rawSection.replace(/\/$/, '')
+  const active = allNav.find(item => item.slug === route) || allNav[0]
+
   const [epoch, setEpoch] = useState(0)
-  const [opened, setOpened] = useState(false)
-  const [search, setSearch] = useState('')
-  const [displayPrefs, setDisplayPrefs] = useState(loadDisplayPrefs)
-  const trigger = useRef(null)
-  const closeButton = useRef(null)
-  const headline = useRef(null)
-  const previousRoute = useRef(route)
-  const showMenu = mobile && opened
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [gateOpen, setGateOpen] = useState(false)
+  const [onboarding, setOnboarding] = useState(null)
+  const [displayPrefs, setDisplayPrefs] = useState({ fontScale: 100, density: 'comfortable' })
+  const headlineRef = useRef(null)
+
   const runtime = {
-    token: session?.accessToken, claims: session?.claims, epoch,
-    scheme: config.role === 'student' ? new URLSearchParams(intent).get('scheme') : null,
-    refresh: () => setEpoch(value => value + 1),
-  }
-  const identity = session?.claims?.name || session?.claims?.tenant_id
-
-  function updateDisplayPrefs(next) {
-    setDisplayPrefs(next)
-    try {
-      window.localStorage.setItem('cs-portal-display', JSON.stringify(next))
-    } catch { /* Non-persistent preference in restricted contexts. */ }
-  }
-
-  function closeMenu(restore) {
-    setOpened(false)
-    if (restore) trigger.current?.focus()
+    token: session?.accessToken,
+    claims: session?.claims,
+    epoch,
+    scheme: new URLSearchParams(rawQuery).get('scheme'),
+    refresh: () => setEpoch(v => v + 1),
+    onVerificationRequired: () => setGateOpen(true),
   }
 
   useEffect(() => {
-    if (!session || window.location.hash) return
-    try {
-      const pending = window.sessionStorage.getItem('cs-workspace-route')
-      window.sessionStorage.removeItem('cs-workspace-route')
-      if (pending?.startsWith('#/')) window.location.hash = pending
-    } catch { /* The signed-in workspace still opens normally. */ }
-  }, [session])
+    if (!runtime.token) return
+    getOnboarding(runtime.token).then(setOnboarding).catch(() => {})
+  }, [runtime.token, epoch])
 
   useEffect(() => {
-    document.title = `${active?.title || 'Page unavailable'} | CertiScholar`
-    if (previousRoute.current !== route) {
-      previousRoute.current = route
-      headline.current?.focus({ preventScroll: true })
-      window.scrollTo(0, 0)
-    }
+    document.title = `${active?.title || 'Student Portal'} | CertiScholar`
+    window.scrollTo(0, 0)
   }, [route, active])
 
-  useEffect(() => {
-    if (!showMenu) return
-    closeButton.current?.focus()
-    function handleKey(event) {
-      if (event.key === 'Escape') {
-        setOpened(false)
-        trigger.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [showMenu])
+  function renderPage() {
+    if (!route) return <Overview config={config} runtime={runtime} />
+    if (route === 'apply') return <ApplyWizard runtime={runtime} onVerificationRequired={() => setGateOpen(true)} />
+    if (route === 'scholarships' && !runtime.scheme) return <CatalogExplorer runtime={runtime} />
+    if (route === 'vault') return <DocumentVault runtime={runtime} />
+    if (route === 'onboarding') return <OnboardingPage config={config} runtime={runtime} onVerifiedChange={setOnboarding} />
+    if (route === 'profile') return <ProfilePage config={config} runtime={runtime} />
+    if (route === 'settings') return <SettingsPage config={config} runtime={runtime} signOut={signOut} displayPrefs={displayPrefs} onDisplayChange={setDisplayPrefs} />
+    const section = config.sections.find(item => item.slug === route)
+    return section ? <Section section={section} runtime={runtime} /> : <Notice>Requested section unavailable.</Notice>
+  }
 
-  const menu = [home, ...allSections].filter(item => !search.trim() ||
-    item.title.toLowerCase().includes(search.trim().toLowerCase()))
+  const identity = session?.claims?.name || 'Scholar'
+  const navLinks = allNav.slice(0, 7)
 
   return (
     <MotionConfig reducedMotion="user">
-      <div
-        className={`cs-shell${displayPrefs.density === 'compact' ? ' cs-compact' : ''}`}
-        style={{ fontSize: `${Math.round(14 * displayPrefs.fontScale / 100)}px` }}
-      >
-        <a className="cs-skip" href="#cs-content" onClick={event => {
-          event.preventDefault()
-          headline.current?.focus()
-        }}>Skip to content</a>
-        {showMenu && <button className="cs-scrim" type="button" tabIndex={-1} aria-label="Close navigation" onClick={() => closeMenu(true)} />}
-        <aside id="cs-navigation" className={`cs-sidebar${showMenu ? ' cs-sidebar-open' : ''}`}
-          inert={mobile && !showMenu} aria-hidden={mobile && !showMenu || undefined}>
-          <div className="cs-brand-row">
-            <a className="cs-brand" href="#/" onClick={() => closeMenu(false)}>
-              <BrandMark subtitle={config.title} />
-            </a>
-            {mobile && <button ref={closeButton} className="cs-icon-button" type="button" onClick={() => closeMenu(true)} aria-label="Close navigation"><X size={19} /></button>}
-          </div>
-          <div className="cs-nav-search"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)}
-            placeholder="Find a page" aria-label="Find a page" /></div>
-          <nav className="cs-navigation" aria-label="Workspace menu">
-            {menu.map(item => {
-              const Icon = icons[item.slug] || House
-              const current = item.slug === route
-              return (
-                <a href={'#/' + item.slug} key={item.slug} onClick={() => closeMenu(current)}
-                  aria-current={current ? 'page' : undefined}>
-                  {current && (
-                    <motion.span
-                      layoutId="cs-nav-active"
-                      className="cs-nav-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Icon size={17} strokeWidth={1.85} />
-                  <span>{item.title}</span>
-                </a>
-              )
-            })}
-            {!menu.length && <p>No pages match.</p>}
-          </nav>
-          <div className="cs-sidebar-footer">
-            <span className="cs-footer-dot" aria-hidden="true" />
-            <div><strong>{session?.claims?.tenant_id || 'Lovely Professional University'}</strong><small>{session ? 'Institutional workspace' : 'Local preview mode'}</small></div>
-          </div>
-        </aside>
-        <div className="cs-main-shell" inert={showMenu}>
-          <header className="cs-top">
-            <div className="cs-top-left">
-              <button ref={trigger} type="button" className="cs-icon-button cs-menu-trigger" aria-label="Open navigation"
-                aria-controls="cs-navigation" aria-expanded={showMenu} onClick={() => setOpened(true)}><Menu size={21} /></button>
-              <nav className="cs-breadcrumb" aria-label="Breadcrumb">
-                <a href="#/">Workspace</a>
-                <ChevronRight size={14} />
-                <span>{active?.title || 'Page unavailable'}</span>
+      <WorkspaceTokenContext.Provider value={runtime.token || ''}>
+        <div
+          className={`cs-shell cs-student-editorial${displayPrefs.density === 'compact' ? ' cs-compact' : ''}`}
+          data-portal="student"
+          style={{ fontSize: `${Math.round(14 * (displayPrefs.fontScale || 100) / 100)}px` }}
+        >
+          <header className="cs-editorial-header">
+            <div className="cs-editorial-bar">
+              <a className="cs-brand" href="#/">
+                <BrandMark subtitle="Student Portal" />
+              </a>
+              <nav className="cs-editorial-nav" aria-label="Student primary navigation">
+                {navLinks.map(item => (
+                  <a
+                    key={item.slug}
+                    href={`#/${item.slug}`}
+                    className={`cs-editorial-link${route === item.slug ? ' is-active' : ''}`}
+                  >
+                    {item.title}
+                  </a>
+                ))}
               </nav>
+              <div className="cs-top-actions">
+                <button type="button" className="cs-icon-button" aria-label="Search workspace" onClick={() => setSearchOpen(true)}>
+                  <Search size={17} />
+                </button>
+                <NotificationBell token={runtime.token} epoch={epoch} />
+                <a className="cs-icon-button" href="#/settings" aria-label="Settings"><Settings2 size={17} /></a>
+                <details className="cs-account">
+                  <summary><span className="cs-avatar">{identity.slice(0, 2).toUpperCase()}</span><span>{identity}</span><ChevronDown size={14} /></summary>
+                  <div className="cs-account-menu">
+                    <a className="cs-account-link" href="#/profile"><User size={14} /> Profile</a>
+                    <a className="cs-account-link" href="#/settings"><Settings2 size={14} /> Settings</a>
+                    <a className="cs-account-link" href="#/onboarding"><ShieldCheck size={14} /> Verification</a>
+                    {signOut}
+                  </div>
+                </details>
+                <button type="button" className="cs-icon-button cs-mobile-toggle" aria-label="Menu" onClick={() => setMenuOpen(v => !v)}>
+                  {menuOpen ? <X size={18} /> : <Menu size={18} />}
+                </button>
+              </div>
             </div>
-            <div className="cs-top-actions">
-              <span className="cs-role-chip">{config.role}</span>
-              <a className="cs-icon-button" href="#/inbox" aria-label="Notifications" title="Notifications"><Bell size={19} /></a>
-              <a className={`cs-icon-button${route === 'profile' ? ' cs-icon-active' : ''}`} href="#/profile" aria-label="Profile and settings" title="Profile and settings"><User size={19} /></a>
-              {identity && <details className="cs-account">
-                <summary><span className="cs-avatar">{identity.slice(0, 2).toUpperCase()}</span><span>{identity}</span><ChevronDown size={15} /></summary>
-                <div className="cs-account-menu">
-                  <a className="cs-account-link" href="#/profile">Profile &amp; settings</a>
-                  {signOut}
-                </div>
-              </details>}
-            </div>
+            {menuOpen && (
+              <nav className="cs-editorial-mobile-nav" aria-label="Mobile menu">
+                {allNav.map(item => (
+                  <a key={item.slug} href={`#/${item.slug}`} onClick={() => setMenuOpen(false)}>
+                    {item.title}
+                  </a>
+                ))}
+              </nav>
+            )}
           </header>
-          <main id="cs-content" className="cs-main">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={route || 'overview'}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.24, ease: EASE }}
-              >
-                <header className="cs-page-head">
-                  <div>
-                    <span className="cs-eyebrow">{config.title}</span>
-                    <h1 tabIndex={-1} ref={headline}>{active?.title || 'Page unavailable'}</h1>
-                    {active?.lead && <p>{active.lead}</p>}
-                  </div>
-                  <div className="cs-page-actions">
-                    {route !== 'profile' && <a className="cs-button" href="#/profile"><Settings2 size={15} /> Profile &amp; settings</a>}
-                    {active && runtime.token && <button className="cs-button cs-primary" type="button" onClick={runtime.refresh}>Refresh data</button>}
-                  </div>
-                </header>
-                {!active ? <Notice><a href="#/">Return to overview</a></Notice> :
-                  <Suspense fallback={<Notice>Loading page…</Notice>}>
-                    {active === home ? <Overview config={config} runtime={runtime} /> :
-                      active === profileSection ? <ProfileSettings config={config} runtime={runtime} signOut={signOut}
-                        displayPrefs={displayPrefs} onDisplayChange={updateDisplayPrefs} /> :
-                      <Section key={route} section={active} runtime={runtime} />}
-                  </Suspense>}
-              </motion.div>
-            </AnimatePresence>
+
+          <main className="cs-editorial-main">
+            {route !== '' && (
+              <div className="cs-head" style={{ marginBottom: 18 }}>
+                <h1 ref={headlineRef} tabIndex={-1} style={{ fontFamily: "'Lora', Georgia, serif", fontSize: 'clamp(24px, 2.8vw, 32px)', fontWeight: 600 }}>
+                  {active.title}
+                </h1>
+                {active.lead && <p style={{ color: 'var(--cs-muted)', marginTop: 4 }}>{active.lead}</p>}
+              </div>
+            )}
+            <Suspense fallback={<Notice>Loading workspace...</Notice>}>
+              {renderPage()}
+            </Suspense>
           </main>
+
+          <GlobalSearch pages={allNav} open={searchOpen} onOpenChange={setSearchOpen} />
+          <VerificationGateModal open={gateOpen} onOpenChange={setGateOpen} onboarding={onboarding} role="student" />
         </div>
-      </div>
+      </WorkspaceTokenContext.Provider>
     </MotionConfig>
   )
 }

@@ -3,6 +3,7 @@ import { ArrowUpFromLine, CloudUpload } from 'lucide-react'
 import config from './config.json'
 import { call } from './api.js'
 import { label } from './Fields.jsx'
+import { AriaListbox } from './ui/RadixUI.jsx'
 
 const mimeTypes = ['application/pdf', 'image/png', 'image/jpeg']
 const byteLimit = 10 * 1024 * 1024
@@ -146,11 +147,18 @@ export default function Upload({ context, runtime }) {
     <fieldset className="cs-action-fields" disabled={!ready || state?.busy}>
       <div className="cs-fields">
         <div className="cs-input">
-          <label htmlFor={field + '-type'}>Document type</label>
-          <select id={field + '-type'} required value={type} onChange={event => {
-            setState(null)
-            setType(event.target.value)
-          }}><option value="">Choose document type</option>{types.map(item => <option key={item} value={item}>{label(item.toLowerCase())}</option>)}</select>
+          <label id={field + '-type-lbl'} htmlFor={field + '-type'}>Document type</label>
+          <AriaListbox
+            id={field + '-type'}
+            labelId={field + '-type-lbl'}
+            value={type}
+            options={types.map(item => ({ value: item, label: label(item.toLowerCase()) }))}
+            placeholder="Choose document type"
+            onChange={val => {
+              setState(null)
+              setType(val)
+            }}
+          />
         </div>
         <div className="cs-input">
           <label htmlFor={field + '-file'}>Original document</label>

@@ -1,143 +1,136 @@
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowRight, BarChart3, ChevronRight, ClipboardList, Layers3, ListChecks, RefreshCw, Settings2 } from 'lucide-react'
-import { call, getValue } from './api.js'
-import { label } from './Fields.jsx'
-import { Notice, rowTitle } from './Resources.jsx'
-
-const EASE = [0.22, 1, 0.36, 1]
-const icons = [ClipboardList, ListChecks, Layers3, BarChart3]
-const number = new Intl.NumberFormat('en-IN')
-
-function metricConfig(metric) {
-  const [id, title, source] = metric
-  const query = typeof source === 'object' ? source : {}
-  return { id, title, source, query, key: JSON.stringify([id, query]) }
-}
-
-function useMetrics(metrics, { token, epoch }) {
-  const [state, setState] = useState({})
-  useEffect(() => {
-    if (!token) return
-    const controller = new AbortController()
-    const requests = new Map()
-    for (const metric of metrics) {
-      const { id, key, query } = metricConfig(metric)
-      if (!requests.has(key)) requests.set(key, call(id, { token, query, signal: controller.signal })
-        .then(result => [key, result]).catch(error => [key, { error }]))
-    }
-    Promise.all(requests.values()).then(results => {
-      if (!controller.signal.aborted) setState(Object.fromEntries(results))
-    })
-    return () => controller.abort()
-  }, [metrics, token, epoch])
-  return state
-}
-
-function Counts({ statuses, partial }) {
-  const entries = Object.entries(statuses).filter(([, value]) => Number.isFinite(value) && value > 0)
-    .sort(([, a], [, b]) => b - a)
-  if (!entries.length) return <Notice>No activity to chart yet.</Notice>
-  const max = Math.max(...entries.map(([, value]) => value))
-  return <>
-    <ul className="cs-bars">{entries.map(([key, value], index) => <li key={key}>
-      <span>{label(key.toLowerCase())}</span>
-      <div className="cs-track" aria-hidden="true">
-        <motion.div
-          className={'cs-bar cs-bar-' + (index % 4)}
-          initial={{ width: 0 }}
-          animate={{ width: `${value / max * 100}%` }}
-          transition={{ duration: 0.55, delay: index * 0.05, ease: EASE }}
-        />
-      </div>
-      <strong>{number.format(value)}</strong>
-    </li>)}</ul>
-    {partial && <p className="cs-help">Shows the current page of records.</p>}
-  </>
-}
+import { ArrowRight, CheckCircle2, FileCheck2, FolderLock, GraduationCap, ShieldAlert } from 'lucide-react'
+import { call } from './api.js'
+import { getOnboarding, matchSchemes } from './ui/accountApi.js'
+import { DoubleBezelCard } from './ui/RadixUI.jsx'
 
 export default function Overview({ config, runtime }) {
-  const state = useMetrics(config.metrics, runtime)
-  const results = Object.values(state).map(result => result.data).filter(Boolean)
-  const summary = results.find(data => data.applicationsByStatus)?.applicationsByStatus
-  const queue = results.find(data => Array.isArray(data.results))
-  const statuses = summary || (queue?.results || []).reduce((counts, row) => {
-    if (typeof row.status === 'string') counts[row.status] = (counts[row.status] || 0) + 1
-    return counts
-  }, {})
-  const links = [
-    ...config.queues.map(slug => config.sections.find(section => section.slug === slug)).filter(Boolean),
-    { slug: 'profile', title: 'Profile and settings', lead: 'Account identity, role verification, and workspace display preferences.' },
-  ]
-  const failures = Object.values(state).some(result => result.error)
+  const token = runtime.token
+  const [onboarding, setOnboarding] = useState(null)
+  const [topSchemes, setTopSchemes] = useState([])
+  const [applications, setApplications] = useState([])
 
-  return <div className="cs-overview">
-    <section className="cs-metrics" aria-label="Workspace totals">
-      {config.metrics.map((metric, index) => {
-        const { key, title, source } = metricConfig(metric)
-        const result = state[key]
-        const raw = typeof source === 'string' ? result?.data?.[source] : result?.data?.count
-        const Icon = icons[index % icons.length]
-        return (
-          <motion.article
-            key={title}
-            className="cs-metric"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            whileHover={{ y: -2 }}
-            transition={{ duration: 0.34, delay: index * 0.05, ease: EASE }}
-          >
-            <span className="cs-metric-icon"><Icon size={19} strokeWidth={1.8} /></span>
-            <p>{title}</p>
-            <strong>{typeof raw === 'number' ? number.format(raw) : '—'}</strong>
-            {(result?.error || !runtime.token) && <span className="cs-help">{runtime.token ? 'Unavailable' : 'Sign-in required'}</span>}
-          </motion.article>
-        )
-      })}
-    </section>
+  useEffect(() => {
+    matchSchemes(token)
+      .then(data => setTopSchemes((data?.results || []).slice(0, 3)))
+      .catch(() => setTopSchemes([]))
+    if (!token) {
+      setOnboarding(null)
+      setApplications([])
+      return
+    }
+    getOnboarding(token).then(setOnboarding).catch(() => setOnboarding(null))
+    call('listApplications', { token })
+      .then(res => setApplications(res.data?.results || []))
+      .catch(() => setApplications([]))
+  }, [token, runtime.epoch])
 
-    {failures && <Notice kind="error" action={<button className="cs-button" type="button" onClick={runtime.refresh}><RefreshCw size={15} /> Refresh</button>}>
-      Some totals could not be loaded. Open a workspace for details.
-    </Notice>}
+  const verified = onboarding?.isVerified
+  const latestApp = applications[0]
 
-    <div className="cs-overview-grid">
-      <motion.section
-        className="cs-panel"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.38, delay: 0.1, ease: EASE }}
-      >
-        <header className="cs-panel-title"><div><h2>Activity by status</h2><p>{summary ? 'Institutional applications' : 'Your current queue'}</p></div><BarChart3 size={19} /></header>
-        <Counts statuses={statuses} partial={!summary && queue?.nextOffset != null} />
-      </motion.section>
-      <motion.section
-        className="cs-panel"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.38, delay: 0.16, ease: EASE }}
-      >
-        <header className="cs-panel-title"><h2>Workspaces</h2><Settings2 size={18} aria-hidden="true" /></header>
-        <div className="cs-quick-links">{links.map(section => <a key={section.slug} href={'#/' + section.slug}>
-          <span><strong>{section.title}</strong><small>{section.lead}</small></span><ArrowRight size={18} />
-        </a>)}</div>
-      </motion.section>
+  return (
+    <div className="cs-section" style={{ display: 'grid', gap: 20 }}>
+      <DoubleBezelCard>
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
+            <div style={{ maxWidth: 640 }}>
+              <span className="cs-role-chip" style={{ marginBottom: 8, display: 'inline-block' }}>
+                Editorial Daylight Scholar Desk
+              </span>
+              <h1 style={{ fontFamily: "'Lora', Georgia, serif", fontSize: 'clamp(26px, 3vw, 34px)', fontWeight: 600, lineHeight: 1.15, margin: '4px 0 8px' }}>
+                Welcome back, {runtime.claims?.name || 'Scholar'}
+              </h1>
+              <p style={{ margin: 0, color: 'var(--cs-muted)', fontSize: 15 }}>
+                {config.description}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <a className="cs-button cs-primary" href="#/apply">
+                Start Application <ArrowRight size={15} />
+              </a>
+              <a className="cs-button" href="#/scholarships">
+                Browse Catalog
+              </a>
+            </div>
+          </div>
+
+          {token && onboarding && (
+            <div className={`cs-notice ${verified ? 'cs-success' : 'cs-attention'}`} role="status">
+              {verified ? <CheckCircle2 size={18} /> : <ShieldAlert size={18} />}
+              <div style={{ flex: 1 }}>
+                <strong>{verified ? 'Institutional onboarding verified' : `Onboarding verification: ${(onboarding.status || 'pending').replace('_', ' ')}`}</strong>
+                <div style={{ fontSize: 12.5 }}>
+                  {verified
+                    ? 'Submissions, OCR tracking, and Scholar Passport awards are enabled.'
+                    : 'Upload your Student ID or Admission Letter for Admin verification to unlock submissions.'}
+                </div>
+              </div>
+              {!verified && (
+                <a className="cs-button cs-small cs-primary" href="#/onboarding">Verify now</a>
+              )}
+            </div>
+          )}
+        </div>
+      </DoubleBezelCard>
+
+      <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+        <a href="#/applications" className="gz-card-shell" style={{ textDecoration: 'none' }}>
+          <div className="gz-card" style={{ padding: 18, display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <FileCheck2 size={20} color="var(--cs-accent-ink)" />
+              <span className="cs-pill">{token ? `${applications.length} live` : 'Sign in'}</span>
+            </div>
+            <strong>My Applications</strong>
+            <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>
+              {latestApp ? `Latest: ${latestApp.applicationNumber} (${latestApp.status})` : 'Track OCR extraction, messages & decisions'}
+            </span>
+          </div>
+        </a>
+        <a href="#/vault" className="gz-card-shell" style={{ textDecoration: 'none' }}>
+          <div className="gz-card" style={{ padding: 18, display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <FolderLock size={20} color="var(--cs-accent-ink)" />
+              <span className="cs-pill">{token ? (verified ? 'KYC Verified' : (onboarding?.status || 'Pending')) : 'Vault'}</span>
+            </div>
+            <strong>Document Vault</strong>
+            <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>Reusable certificates &amp; confidence logs</span>
+          </div>
+        </a>
+        <a href="#/scholarships" className="gz-card-shell" style={{ textDecoration: 'none' }}>
+          <div className="gz-card" style={{ padding: 18, display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <GraduationCap size={20} color="var(--cs-accent-ink)" />
+              <span className="cs-pill">{topSchemes.length ? `${topSchemes.length} matched` : 'Catalog'}</span>
+            </div>
+            <strong>Eligibility Match</strong>
+            <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>Live score against open LPU schemes</span>
+          </div>
+        </a>
+      </div>
+
+      {topSchemes.length > 0 && (
+        <DoubleBezelCard
+          title="Top Recommended Schemes For You"
+          subtitle="Ranked by live academic & financial eligibility fit"
+          action={<a className="cs-button cs-small" href="#/scholarships">View all</a>}
+        >
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))' }}>
+            {topSchemes.map(s => (
+              <div key={s.code} style={{ padding: 14, borderRadius: 14, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)', display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="cs-status cs-success">{s.matchScore}% Match</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--cs-muted)' }}>{s.deadline}</span>
+                </div>
+                <strong style={{ fontSize: 14.5 }}>{s.title}</strong>
+                <span style={{ fontSize: 12.5, color: 'var(--cs-accent-ink)', fontWeight: 700 }}>{s.benefit}</span>
+                <a className="cs-button cs-small cs-primary" href={`#/apply?scheme=${encodeURIComponent(s.code)}`} style={{ marginTop: 4 }}>
+                  Apply <ArrowRight size={13} />
+                </a>
+              </div>
+            ))}
+          </div>
+        </DoubleBezelCard>
+      )}
     </div>
-
-    <motion.section
-      className="cs-panel"
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.2, ease: EASE }}
-    >
-      <header className="cs-panel-title">
-        <div><h2>Queue snapshot</h2><p>Recent entries from your current queue</p></div>
-        <a className="cs-button cs-small" href={'#/' + config.queues[0]}>Open queue <ArrowRight size={15} /></a>
-      </header>
-      {!queue?.results.length ? <Notice>{runtime.token ? 'No records to display yet.' : 'Sign in to view your queue.'}</Notice>
-        : <div className="cs-snapshot">{queue.results.slice(0, 5).map((row, index) => <a key={row.id ?? index} href={'#/' + config.queues[0]}>
-          <span><strong>{rowTitle(row)}</strong><small>{getValue(row, 'scheme.title|publisher|applicationNumber|category') || ''}</small></span>
-          {row.status && <span className="cs-pill">{label(row.status.toLowerCase())}</span>}<ChevronRight size={16} />
-        </a>)}</div>}
-    </motion.section>
-  </div>
+  )
 }

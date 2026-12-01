@@ -1,6 +1,10 @@
-import { useId } from 'react'
+import { createContext, useContext, useId } from 'react'
 import { Plus, X } from 'lucide-react'
 import { getValue, resolveSchema } from './api.js'
+import AiDraftButton from './ui/AiDraftButton.jsx'
+import { AriaListbox } from './ui/RadixUI.jsx'
+
+export const WorkspaceTokenContext = createContext('')
 
 const fieldNames = {
   id: 'ID', regId: 'Registration ID', applicationNumber: 'Application number', docType: 'Document type',
@@ -67,7 +71,8 @@ export function defaults(spec, source, fill = {}) {
   for (const [key, childSpec] of Object.entries(schema.properties || {})) {
     const child = normalize(childSpec)
     const present = Object.hasOwn(fill, key)
-    const current = present ? fill[key] : getValue(source, aliases[key] || `${key}|${camel(key)}`)
+    const rawCurrent = present ? fill[key] : getValue(source, aliases[key] || `${key}|${camel(key)}`)
+    const current = rawCurrent !== undefined ? rawCurrent : (key === 'definition' && source && !source.definition ? source : undefined)
     if (present || current !== undefined) {
       result[key] = child.type === 'object' && child.properties && current !== null
         ? defaults(child, current)
@@ -135,8 +140,19 @@ export function Fields({ schema, value, onChange, hidden = [] }) {
     ))}</div>
 }
 
+function aiTaskForField(name) {
+  if (/benefit/i.test(name)) return 'scheme_benefits'
+  if (/description/i.test(name)) return 'scheme_description'
+  if (/remark/i.test(name)) return 'review_summary'
+  if (/reason/i.test(name)) return 'rejection_reason'
+  if (/appeal/i.test(name)) return 'appeal_draft'
+  return 'student_statement'
+}
+
 function Field({ name, spec, required, value, onChange }) {
   const htmlId = useId()
+  const labelId = useId()
+  const token = useContext(WorkspaceTokenContext)
   const field = normalize(spec)
   const title = field.title || label(name)
   const help = field.description
@@ -180,13 +196,29 @@ function Field({ name, spec, required, value, onChange }) {
 
   const number = ['integer', 'number'].includes(field.type)
   const binary = field.format === 'binary'
-  const multiline = isJson(field) || field.maxLength > 300 || ['description', 'remarks', 'reason', 'question'].includes(name)
+  const multiline = isJson(field) || field.maxLength > 300 || ['description', 'remarks', 'reason', 'question', 'benefit_summary'].includes(name)
+  const showAiDraft = multiline && !isJson(field) && Boolean(token)
   return <div className={'cs-input' + (multiline && !binary ? ' cs-full' : '')}>
-    <label htmlFor={htmlId}>{title}{required ? <span aria-hidden="true"> *</span> : null}</label>
-    {field.enum ? <select {...shared} value={value ?? ''} onChange={event => onChange(event.target.value)}>
-      <option value="">Select {title.toLowerCase()}</option>
-      {field.enum.map(option => <option value={option} key={option}>{label(option)}</option>)}
-    </select> : binary ? <input {...shared} type="file"
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+      <label id={labelId} htmlFor={htmlId}>{title}{required ? <span aria-hidden="true"> *</span> : null}</label>
+      {showAiDraft && (
+        <AiDraftButton
+          token={token}
+          task={aiTaskForField(name)}
+          label="Draft text"
+          context={{ title, notes: value || '' }}
+          onDraft={text => onChange(text)}
+        />
+      )}
+    </div>
+    {field.enum ? <AriaListbox
+      id={htmlId}
+      labelId={labelId}
+      value={value ?? ''}
+      options={field.enum.map(option => ({ value: option, label: label(option) }))}
+      placeholder={`Select ${title.toLowerCase()}`}
+      onChange={val => onChange(val)}
+    /> : binary ? <input {...shared} type="file"
       accept={name === 'file' ? 'application/pdf,image/png,image/jpeg' : undefined}
       onChange={event => onChange(event.target.files[0])} />
       : multiline ? <textarea {...shared} rows={isJson(field) ? 6 : 3} value={value ?? ''}

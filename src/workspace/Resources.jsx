@@ -3,7 +3,9 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, ChevronRight, CircleAlert, File
 import config from './config.json'
 import { call, getValue, missingParams, resolveSchema, saveFile } from './api.js'
 import { decodeValue, defaults, Fields, formSchema, label } from './Fields.jsx'
+import { AriaListbox } from './ui/RadixUI.jsx'
 import ApplicationTrack from './ApplicationTrack.jsx'
+import ApplicationChat from './ui/ApplicationChat.jsx'
 import EligibilityCheck from './EligibilityCheck.jsx'
 
 const EMPTY = {}
@@ -161,21 +163,28 @@ function QueryForm({ op, values, onApply, fixed = EMPTY }) {
   const searchId = useId()
   const params = op.params.filter(param => param.in === 'query' && !['limit', 'offset'].includes(param.name)
     && !Object.hasOwn(fixed, param.name))
+  const [enumValues, setEnumValues] = useState(() =>
+    Object.fromEntries(params.map(p => [p.name, values[p.name] ?? '']))
+  )
   if (!params.length) return null
   function submit(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    onApply(Object.fromEntries(form.entries()))
+    onApply({ ...Object.fromEntries(form.entries()), ...enumValues })
   }
   return <form className="cs-query" onSubmit={submit}>
     {params.map(param => {
       const field = resolveSchema(param.schema)
       const id = searchId + param.name
       const type = field.format === 'date' ? 'date' : param.name === 'search' ? 'search' : 'text'
-      return <div className="cs-input" key={param.name}><label htmlFor={id}>{label(param.name)}</label>
-        {field.enum ? <select id={id} name={param.name} defaultValue={values[param.name] ?? ''}>
-          <option value="">Any</option>{field.enum.map(value => <option value={value} key={value}>{label(value)}</option>)}
-        </select> : <input id={id} name={param.name} type={type} maxLength={field.maxLength}
+      return <div className="cs-input" key={param.name}><label id={id + '-lbl'} htmlFor={id}>{label(param.name)}</label>
+        {field.enum ? <AriaListbox
+          id={id}
+          labelId={id + '-lbl'}
+          value={enumValues[param.name] ?? ''}
+          options={[{ value: '', label: 'Any' }, ...field.enum.map(value => ({ value, label: label(value) }))]}
+          onChange={val => setEnumValues(prev => ({ ...prev, [param.name]: val }))}
+        /> : <input id={id} name={param.name} type={type} maxLength={field.maxLength}
           defaultValue={values[param.name] ?? ''} required={param.required} />}
       </div>
     })}
@@ -208,7 +217,12 @@ function FileAction({ block, op, context, runtime }) {
         setState({ saved: true })
       }
     } catch (error) {
-      if (!active.signal.aborted) setState({ error })
+      if (!active.signal.aborted) {
+        if (error.status === 403 && /onboarding|verification/i.test(error.message || '')) {
+          runtime.onVerificationRequired?.()
+        }
+        setState({ error })
+      }
     }
   }
   const query = op.params.some(item => item.in === 'query')
@@ -266,7 +280,12 @@ function Mutation({ block, op, context, runtime }) {
       runtime.refresh()
       if (block.navigate) window.location.hash = '/' + block.navigate
     } catch (error) {
-      if (!active.signal.aborted) setState({ error })
+      if (!active.signal.aborted) {
+        if (error.status === 403 && /onboarding|verification/i.test(error.message || '')) {
+          runtime.onVerificationRequired?.()
+        }
+        setState({ error })
+      }
     }
   }
   const ready = (!op.auth || runtime.token) && !missingParams(op, context.params).length
@@ -375,12 +394,15 @@ function Resource({ block, op, context, runtime }) {
             {paging && (offset > 0 || next != null) && <div className="cs-pages" aria-label="Result pages">
               <button className="cs-button cs-small" type="button" disabled={!offset}
                 onClick={() => setOffsets(previous => previous.slice(0, -1))}><ArrowLeft size={15} /> Previous</button>
-              <span>{typeof state.data.count === 'number' ? `${offset + 1}–${offset + rows.length} of ${state.data.count}` : `Page ${offsets.length}`}</span>
+              <span>{typeof state.data.count === 'number' ? `${offset + 1} to ${offset + rows.length} of ${state.data.count}` : `Page ${offsets.length}`}</span>
               <button className="cs-button cs-small" type="button" disabled={next == null}
                 onClick={() => setOffsets(previous => [...previous, next])}>Next <ArrowRight size={15} /></button>
             </div>}
           </> : <>
             {application && state.data?.applicationNumber && <ApplicationTrack application={state.data} />}
+            {application && state.data?.id && runtime.token && (
+              <ApplicationChat applicationId={state.data.id} token={runtime.token} role={config.role} />
+            )}
             {application && <WorkItems children={block.children} context={recordContext} runtime={runtime} />}
             <div className={block.side?.length ? 'cs-evidence' : undefined}>
               {block.side?.length > 0 && <aside aria-label="Original document">
