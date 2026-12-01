@@ -148,7 +148,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                 <strong>Application submitted successfully</strong>
               </div>
               <p style={{ margin: 0, fontSize: 13.5 }}>
-                Tracking ID: <strong>{application?.applicationNumber}</strong> ({selectedScheme?.title}). Track review and OCR status anytime under My Applications.
+                Tracking ID: <strong>{application?.applicationNumber}</strong> ({selectedScheme?.title}). Track review and document status anytime under My Applications.
               </p>
               <div style={{ display: 'flex', gap: 10 }}>
                 <a className="cs-button cs-primary" href="#/applications">Open My Applications</a>

@@ -187,7 +187,7 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
                   </button>
                 )}
                 <a className="cs-button cs-small cs-primary" href="#/onboarding">
-                  <Upload size={14} /> {isVerified ? 'View KYC record' : 'Complete verification'}
+                  <Upload size={14} /> {isVerified ? 'View verification status' : 'Complete verification'}
                 </a>
               </div>
             )}

@@ -23,9 +23,9 @@ const SettingsPage = lazy(() => import('./ui/SettingsPage.jsx'))
 const customPages = [
   { slug: 'apply', title: 'Apply', lead: 'Guided 4-step scholarship submission with AI drafting and proof upload.' },
   { slug: 'scholarships', title: 'Catalog', lead: 'Explore open LPU & CSR scholarships with live eligibility fit scores.' },
-  { slug: 'applications', title: 'Applications', lead: 'Track OCR verification, reviewer messages, and award status.' },
-  { slug: 'vault', title: 'Vault', lead: 'Review deduplicated uploaded verification documents.' },
-  { slug: 'onboarding', title: 'Verification', lead: 'Complete Student ID upload and institutional Admin KYC approval.' },
+  { slug: 'applications', title: 'Applications', lead: 'Track document verification, reviewer messages, and award decisions.' },
+  { slug: 'vault', title: 'Vault', lead: 'View and download your saved verification certificates.' },
+  { slug: 'onboarding', title: 'Verification', lead: 'Upload your Student ID for institutional account activation.' },
   { slug: 'profile', title: 'Profile', lead: 'Manage academic profile, completeness advisor, and photo.' },
   { slug: 'settings', title: 'Settings', lead: 'Update language, accessibility scale, notification alerts, and password.' },
 ]

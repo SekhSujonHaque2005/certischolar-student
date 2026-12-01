@@ -61,8 +61,8 @@ export default function Overview({ config, runtime }) {
                 <strong>{verified ? 'Institutional onboarding verified' : `Onboarding verification: ${(onboarding.status || 'pending').replace('_', ' ')}`}</strong>
                 <div style={{ fontSize: 12.5 }}>
                   {verified
-                    ? 'Submissions, OCR tracking, and Scholar Passport awards are enabled.'
-                    : 'Upload your Student ID or Admission Letter for Admin verification to unlock submissions.'}
+                    ? 'Scholarship applications, document checks, and awards are enabled.'
+                    : 'Upload your Student ID or Admission Letter for verification to unlock submissions.'}
                 </div>
               </div>
               {!verified && (
@@ -82,7 +82,7 @@ export default function Overview({ config, runtime }) {
             </div>
             <strong>My Applications</strong>
             <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>
-              {latestApp ? `Latest: ${latestApp.applicationNumber} (${latestApp.status})` : 'Track OCR extraction, messages & decisions'}
+              {latestApp ? `Latest: ${latestApp.applicationNumber} (${latestApp.status})` : 'Track review progress, messages & decisions'}
             </span>
           </div>
         </a>
@@ -90,10 +90,10 @@ export default function Overview({ config, runtime }) {
           <div className="gz-card" style={{ padding: 18, display: 'grid', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <FolderLock size={20} color="var(--cs-accent-ink)" />
-              <span className="cs-pill">{token ? (verified ? 'KYC Verified' : (onboarding?.status || 'Pending')) : 'Vault'}</span>
+              <span className="cs-pill">{token ? (verified ? 'Verified' : (onboarding?.status || 'Pending')) : 'Vault'}</span>
             </div>
             <strong>Document Vault</strong>
-            <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>Reusable certificates &amp; confidence logs</span>
+            <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>Saved certificates &amp; verification records</span>
           </div>
         </a>
         <a href="#/scholarships" className="gz-card-shell" style={{ textDecoration: 'none' }}>

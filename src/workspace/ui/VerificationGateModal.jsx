@@ -11,23 +11,23 @@ export default function VerificationGateModal({ open, onOpenChange, onboarding, 
     : isRejected
       ? 'Document re-upload requested'
       : role === 'agency'
-        ? 'Complete CSR authority verification'
-        : 'Complete onboarding verification'
+        ? 'Verify partner organization account'
+        : 'Complete account verification'
 
   const copy = isUnderReview
-    ? 'Your uploaded document has passed automated OCR inspection and is queued for Admin sign-off. Submissions unlock automatically once approved.'
+    ? 'Your uploaded document has been read and checked automatically, and is now waiting for administrator approval. Full access unlocks as soon as it is approved.'
     : isRejected
-      ? (onboarding?.rejectionReason || 'Admin requested a clearer scan of your identity or authority document before activating full submission access.')
+      ? (onboarding?.rejectionReason || 'An administrator requested a clearer copy of your document before activating full account access.')
       : role === 'agency'
-        ? 'Verified partner status is required before publishing scholarship opportunities. Upload your CSR trust registration or mandate to begin.'
-        : 'Student onboarding verification is required before submitting formal scholarship applications. Upload your institutional ID or admission letter.'
+        ? 'Your organization account must be verified before you can publish scholarships. Upload your registration certificate or official authorization letter to get started.'
+        : 'Your student account must be verified before you can submit scholarship applications. Upload your student ID card or admission letter.'
 
   return (
     <RadixDialog
       open={open}
       onOpenChange={onOpenChange}
       title={heading}
-      subtitle="Institutional trust and verification gate"
+      subtitle="Account verification status"
     >
       <div style={{ display: 'grid', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, background: 'var(--cs-tint)' }}>

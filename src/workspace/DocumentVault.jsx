@@ -60,7 +60,7 @@ export default function DocumentVault({ runtime }) {
     <div className="cs-section" style={{ display: 'grid', gap: 18 }}>
       <DoubleBezelCard
         title="Verified Document Vault"
-        subtitle="Deduplicated certificates stored cleanly across applications with OCR verification status"
+        subtitle="Saved certificates across your applications with live review status"
         action={<FolderLock size={19} aria-hidden="true" />}
       >
         {viewerError && <div className="cs-notice cs-error" style={{ marginBottom: 10 }}>{viewerError}</div>}
@@ -93,7 +93,7 @@ export default function DocumentVault({ runtime }) {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span className="cs-pill">OCR {Math.round((doc.aggregateConfidence || 0) * 100)}%</span>
+                  <span className="cs-pill">Read clarity {Math.round((doc.aggregateConfidence || 0) * 100)}%</span>
                   <span className={`cs-status ${doc.status === 'VERIFIED' ? 'cs-success' : 'cs-attention'}`}>{doc.status}</span>
                   <button
                     type="button"

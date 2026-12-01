@@ -81,8 +81,8 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
   return (
     <div className="cs-section" style={{ display: 'grid', gap: 18 }}>
       <DoubleBezelCard
-        title="Onboarding & Identity Verification Gate"
-        subtitle="Upload institutional credentials for Multi-Model OCR inspection, ML risk scoring, and Admin activation"
+        title="Account & Document Verification"
+        subtitle="Upload your official ID or institutional document so an administrator can verify and activate your account"
         action={state?.riskScore !== undefined ? <RiskBadge score={state.riskScore} level={state.riskLevel} /> : null}
       >
         <div style={{ display: 'grid', gap: 16 }}>
@@ -169,14 +169,14 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
 
               <button type="submit" className="cs-button cs-primary" disabled={!token || !file || busy}>
                 <CloudUpload size={16} />
-                <span>{busy ? 'Running Multi-Model OCR & AI Check...' : state?.hasDocument ? 'Upload Updated Document' : 'Submit for Verification'}</span>
+                <span>{busy ? 'Checking & Uploading Document...' : state?.hasDocument ? 'Upload Updated Document' : 'Submit for Verification'}</span>
               </button>
             </form>
 
             <div style={{ display: 'grid', gap: 12, alignContent: 'start', padding: 16, borderRadius: 16, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <FileCheck2 size={18} />
-                <strong>Multi-Model OCR & AI Inspection Output</strong>
+                <strong>Document Check Summary</strong>
               </div>
               {state?.hasDocument ? (
                 <>
@@ -184,10 +184,10 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
                     <strong>File:</strong> {state.fileName} ({state.documentType})
                   </div>
                   <div style={{ fontSize: 13 }}>
-                    <strong>Engines:</strong> {(ocr.enginesUsed || ['local-fallback']).join(', ')} | Confidence: {Math.round((ocr.aggregateConfidence || 0) * 100)}%
+                    <strong>Reading confidence:</strong> {Math.round((ocr.aggregateConfidence || 0) * 100)}%
                   </div>
                   <div style={{ fontSize: 13 }}>
-                    <strong>AI Consistency:</strong> {ocr?.aiVerification?.consistencyStatus || 'NEEDS_REVIEW'}: {ocr?.aiVerification?.summary || 'Queued for Admin drawer.'}
+                    <strong>Details check:</strong> {ocr?.aiVerification?.summary || 'Queued for administrator review.'}
                   </div>
                   {Object.keys(extracted).length > 0 && (
                     <dl className="cs-record">
@@ -199,11 +199,11 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
                 </>
               ) : (
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--cs-muted)' }}>
-                  No onboarding document uploaded yet. Upload your official document to trigger automated `pypdfium2`, `Tesseract`, `RapidOCR`, and `Qwen2.5-VL` extraction.
+                  No document uploaded yet. Upload your PDF, PNG, JPEG, or WebP file so our system can automatically read your details for administrator approval.
                 </p>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cs-muted)' }}>
-                <ShieldCheck size={14} /> Reviewed cleanly inside the Institutional Admin Verification Drawer.
+                <ShieldCheck size={14} /> Your document is kept private and reviewed by an authorized institutional administrator.
               </div>
             </div>
           </div>
