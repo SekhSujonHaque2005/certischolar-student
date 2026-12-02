@@ -211,15 +211,15 @@ export default function SettingsPage({ config, runtime, signOut, displayPrefs, o
                 <KeyRound size={15} /> Change account password
               </strong>
               <div className="cs-input">
-                <label htmlFor={`${idPrefix}-curpw`}>Current password</label>
+                <label htmlFor={`${idPrefix}-curpw`}>Current password<span className="cs-required-star" aria-hidden="true">*</span></label>
                 <input id={`${idPrefix}-curpw`} type="password" required value={pwForm.currentPassword} onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
               </div>
               <div className="cs-input">
-                <label htmlFor={`${idPrefix}-newpw`}>New password (8+ characters)</label>
+                <label htmlFor={`${idPrefix}-newpw`}>New password (8+ characters)<span className="cs-required-star" aria-hidden="true">*</span></label>
                 <input id={`${idPrefix}-newpw`} type="password" minLength={8} required value={pwForm.newPassword} onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })} />
               </div>
               <div className="cs-input">
-                <label htmlFor={`${idPrefix}-confpw`}>Confirm new password</label>
+                <label htmlFor={`${idPrefix}-confpw`}>Confirm new password<span className="cs-required-star" aria-hidden="true">*</span></label>
                 <input id={`${idPrefix}-confpw`} type="password" minLength={8} required value={pwForm.confirmPassword} onChange={e => setPwForm({ ...pwForm, confirmPassword: e.target.value })} />
               </div>
               {pwStatus && (

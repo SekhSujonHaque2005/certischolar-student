@@ -114,6 +114,7 @@ export default function CatalogExplorer({ runtime }) {
   for (const s of savedExtras) knownByCode.set(s.code, s)
   for (const s of schemes) knownByCode.set(s.code, s)
   const savedList = [...savedCodes].map(code => knownByCode.get(code)).filter(Boolean)
+  const needsVerification = Boolean(token && runtime.onboarding && !runtime.onboarding.isVerified)
 
   const visible = tab === 'saved' ? savedList
     : tab === 'calendar' ? [...schemes].sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
@@ -203,9 +204,15 @@ export default function CatalogExplorer({ runtime }) {
                       )}
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <a className="cs-button cs-primary cs-small" href={`#/apply?scheme=${encodeURIComponent(scheme.code)}`}>
-                        Apply now <ArrowRight size={14} />
-                      </a>
+                      {needsVerification ? (
+                        <a className="cs-button cs-small" href="#/onboarding">
+                          Verify to Apply <ArrowRight size={14} />
+                        </a>
+                      ) : (
+                        <a className="cs-button cs-primary cs-small" href={`#/apply?scheme=${encodeURIComponent(scheme.code)}`}>
+                          Apply now <ArrowRight size={14} />
+                        </a>
+                      )}
                       <a className="cs-button cs-small" href={`#/scholarships?scheme=${encodeURIComponent(scheme.code)}`}>
                         Details
                       </a>

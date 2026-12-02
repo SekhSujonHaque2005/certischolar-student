@@ -201,7 +201,7 @@ function Field({ name, spec, required, value, onChange }) {
   const showAiDraft = multiline && !isJson(field) && Boolean(token)
   return <div className={'cs-input' + (multiline && !binary ? ' cs-full' : '')}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-      <label id={labelId} htmlFor={htmlId}>{title}{required ? <span aria-hidden="true"> *</span> : null}</label>
+      <label id={labelId} htmlFor={htmlId}>{title}{required ? <span className="cs-required-star" aria-hidden="true">*</span> : null}</label>
       {showAiDraft && (
         <AiDraftButton
           token={token}

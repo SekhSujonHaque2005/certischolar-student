@@ -123,9 +123,15 @@ export default function Overview({ config, runtime }) {
                 </div>
                 <strong style={{ fontSize: 14.5 }}>{s.title}</strong>
                 <span style={{ fontSize: 12.5, color: 'var(--cs-accent-ink)', fontWeight: 700 }}>{s.benefit}</span>
-                <a className="cs-button cs-small cs-primary" href={`#/apply?scheme=${encodeURIComponent(s.code)}`} style={{ marginTop: 4 }}>
-                  Apply <ArrowRight size={13} />
-                </a>
+                {token && onboarding && !onboarding.isVerified ? (
+                  <a className="cs-button cs-small" href="#/onboarding" style={{ marginTop: 4 }}>
+                    Verify profile to apply <ArrowRight size={13} />
+                  </a>
+                ) : (
+                  <a className="cs-button cs-small cs-primary" href={`#/apply?scheme=${encodeURIComponent(s.code)}`} style={{ marginTop: 4 }}>
+                    Apply <ArrowRight size={13} />
+                  </a>
+                )}
               </div>
             ))}
           </div>

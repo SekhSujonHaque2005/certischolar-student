@@ -127,7 +127,7 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
           <div className="cs-overview-grid">
             <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
               <div className="cs-input">
-                <label id={`${idPrefix}-doctype-lbl`} htmlFor={`${idPrefix}-doctype`}>Verification document type</label>
+                <label id={`${idPrefix}-doctype-lbl`} htmlFor={`${idPrefix}-doctype`}>Verification document type<span className="cs-required-star" aria-hidden="true">*</span></label>
                 <AriaListbox
                   id={`${idPrefix}-doctype`}
                   labelId={`${idPrefix}-doctype-lbl`}
@@ -138,18 +138,18 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
               </div>
 
               <div className="cs-input">
-                <label htmlFor={`${idPrefix}-fname`}>Legal / Institutional Name</label>
+                <label htmlFor={`${idPrefix}-fname`}>Legal / Institutional Name<span className="cs-required-star" aria-hidden="true">*</span></label>
                 <input id={`${idPrefix}-fname`} required value={declared.fullName || ''} onChange={e => setDeclared({ ...declared, fullName: e.target.value })} />
               </div>
 
               {role === 'agency' ? (
                 <div className="cs-fields">
                   <div className="cs-input">
-                    <label htmlFor={`${idPrefix}-orgname`}>CSR Trust / Agency Name</label>
+                    <label htmlFor={`${idPrefix}-orgname`}>CSR Trust / Agency Name<span className="cs-required-star" aria-hidden="true">*</span></label>
                     <input id={`${idPrefix}-orgname`} required value={declared.organisationName || ''} onChange={e => setDeclared({ ...declared, organisationName: e.target.value })} />
                   </div>
                   <div className="cs-input">
-                    <label htmlFor={`${idPrefix}-reg`}>Trust Registration / GSTIN</label>
+                    <label htmlFor={`${idPrefix}-reg`}>Trust Registration / GSTIN<span className="cs-required-star" aria-hidden="true">*</span></label>
                     <input id={`${idPrefix}-reg`} required value={declared.registrationId || ''} onChange={e => setDeclared({ ...declared, registrationId: e.target.value })} />
                   </div>
                 </div>

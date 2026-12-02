@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import * as Progress from '@radix-ui/react-progress'
 import * as Switch from '@radix-ui/react-switch'
 import * as Tabs from '@radix-ui/react-tabs'
-import { Check, ChevronDown, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronDown, Lock, ShieldAlert, X } from 'lucide-react'
 import './bezel.css'
 
 export function DoubleBezelCard({ title, subtitle, action, children, className = '' }) {
@@ -289,5 +289,46 @@ export function RiskBadge({ score = 0, level = 'LOW' }) {
       <ShieldAlert size={13} aria-hidden="true" />
       <span>{safeLevel} ({score}/100)</span>
     </span>
+  )
+}
+
+export function VerificationGateCard({ onboarding, workflowLabel = 'using this workspace workflow', onboardingHref = '#/onboarding' }) {
+  const statusLabel = (onboarding?.status || 'pending').replace(/_/g, ' ').toUpperCase()
+  const isWaitingReview = ['submitted', 'under_review'].includes(onboarding?.status)
+  return (
+    <div style={{ display: 'grid', gap: 14, padding: 20, borderRadius: 16, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="gz-dropzone-icon" aria-hidden="true">
+            <Lock size={18} />
+          </span>
+          <div>
+            <strong style={{ display: 'block', fontSize: 15 }}>Profile Verification Required</strong>
+            <span style={{ fontSize: 12.5, color: 'var(--cs-muted)' }}>
+              Account verification must be approved before {workflowLabel}.
+            </span>
+          </div>
+        </div>
+        <span className={`cs-status ${onboarding?.status === 'rejected' ? 'cs-muted' : 'cs-attention'}`}>
+          {statusLabel}
+        </span>
+      </div>
+      {onboarding?.rejectionReason && (
+        <div className="cs-notice cs-error" role="alert">
+          <strong>Action needed:</strong> {onboarding.rejectionReason}
+        </div>
+      )}
+      <p style={{ margin: 0, fontSize: 13.5, color: 'var(--cs-ink)' }}>
+        {isWaitingReview
+          ? 'Your onboarding verification document has been submitted and is awaiting administrator review. Once approved, this workflow unlocks automatically.'
+          : 'Upload your required institutional verification document under Verification so an administrator can activate full access for your account.'}
+      </p>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <a className="cs-button cs-primary" href={onboardingHref}>
+          {isWaitingReview ? 'View Verification Status' : 'Complete Profile Verification'}
+        </a>
+        <a className="cs-button" href="#/profile">Open Profile</a>
+      </div>
+    </div>
   )
 }

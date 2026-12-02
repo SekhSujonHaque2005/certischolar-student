@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, CloudUpload, FileCheck2, Lock } from 'lucide-react'
 import { call } from './api.js'
 import { getOnboarding, getProfile, matchSchemes, uploadDirectDocument } from './ui/accountApi.js'
-import AiDraftButton from './ui/AiDraftButton.jsx'
+import AiDraftButton, { AiFormattedText } from './ui/AiDraftButton.jsx'
 import DropUploadField from './ui/DropUploadField.jsx'
-import { AriaListbox, DoubleBezelCard, RadixProgress } from './ui/RadixUI.jsx'
+import { AriaListbox, DoubleBezelCard, RadixProgress, VerificationGateCard } from './ui/RadixUI.jsx'
 
 const ALL_DOC_TYPES = [
   { value: 'MARKSHEET_12TH', label: '12th Marksheet / Transcript' },
@@ -26,7 +26,8 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
   const [step, setStep] = useState(1)
   const [schemes, setSchemes] = useState([])
   const [selectedCode, setSelectedCode] = useState(runtime.scheme || '')
-  const [onboarding, setOnboarding] = useState(null)
+  const [onboarding, setOnboarding] = useState(() => runtime.onboarding || null)
+  const [onboardingReady, setOnboardingReady] = useState(() => !token || Boolean(runtime.onboarding))
   const [form, setForm] = useState({ declaredPercentage: '', declaredAnnualIncome: '', statement: '' })
   const [customResponses, setCustomResponses] = useState({})
   const [application, setApplication] = useState(null)
@@ -44,7 +45,10 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
   const [done, setDone] = useState(false)
 
   useEffect(() => {
-    if (!token) return
+    if (!token) {
+      setOnboardingReady(true)
+      return
+    }
     Promise.all([matchSchemes(token), getProfile(token), getOnboarding(token)])
       .then(([matchData, prof, ob]) => {
         const list = matchData?.results || []
@@ -60,6 +64,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
         setOnboarding(ob)
       })
       .catch(() => {})
+      .finally(() => setOnboardingReady(true))
   }, [token, runtime.epoch])
 
   const selectedScheme = schemes.find(s => s.code === selectedCode)
@@ -245,7 +250,14 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
         <div style={{ display: 'grid', gap: 18 }}>
           <RadixProgress value={done ? 100 : step * 25} label="Application progress" />
 
-          {done ? (
+          {token && !onboardingReady ? (
+            <p className="cs-muted">Checking profile verification status...</p>
+          ) : token && (!onboarding || !onboarding.isVerified) ? (
+            <VerificationGateCard
+              onboarding={onboarding}
+              workflowLabel="applying for any scholarship"
+            />
+          ) : done ? (
             <div style={{ display: 'grid', gap: 12, padding: 16, borderRadius: 16, background: 'var(--cs-tint)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <CheckCircle2 size={22} color="var(--cs-accent-ink)" />
@@ -263,7 +275,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
               {step === 1 && (
                 <div style={{ display: 'grid', gap: 14 }}>
                   <div className="cs-input">
-                    <label id={`${idPrefix}-scheme-lbl`} htmlFor={`${idPrefix}-scheme`}>Choose open scholarship scheme</label>
+                    <label id={`${idPrefix}-scheme-lbl`} htmlFor={`${idPrefix}-scheme`}>Choose open scholarship scheme<span className="cs-required-star" aria-hidden="true">*</span></label>
                     <AriaListbox
                       id={`${idPrefix}-scheme`}
                       labelId={`${idPrefix}-scheme-lbl`}
@@ -297,11 +309,11 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                 <form onSubmit={handleStep2Next} style={{ display: 'grid', gap: 16 }}>
                   <div className="cs-fields">
                     <div className="cs-input">
-                      <label htmlFor={`${idPrefix}-pct`}>Declared percentage / CGPA equivalent (%)</label>
+                      <label htmlFor={`${idPrefix}-pct`}>Declared percentage / CGPA equivalent (%)<span className="cs-required-star" aria-hidden="true">*</span></label>
                       <input id={`${idPrefix}-pct`} type="number" step="0.01" min="0" max="100" required value={form.declaredPercentage} onChange={e => setForm({ ...form, declaredPercentage: e.target.value })} />
                     </div>
                     <div className="cs-input">
-                      <label htmlFor={`${idPrefix}-inc`}>Annual household income (INR)</label>
+                      <label htmlFor={`${idPrefix}-inc`}>Annual household income (INR){selectedScheme?.requiresIncomeCert ? <span className="cs-required-star" aria-hidden="true">*</span> : null}</label>
                       <input id={`${idPrefix}-inc`} type="number" min="0" required={Boolean(selectedScheme?.requiresIncomeCert)} value={form.declaredAnnualIncome} onChange={e => setForm({ ...form, declaredAnnualIncome: e.target.value })} />
                     </div>
                   </div>
@@ -324,14 +336,14 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                                 required={Boolean(fld.required)}
                                 onChange={e => setCustomResponses(prev => ({ ...prev, [fld.key]: e.target.checked }))}
                               />
-                              <span>{fld.label}{fld.required ? ' *' : ''}</span>
+                              <span>{fld.label}{fld.required ? <span className="cs-required-star" aria-hidden="true">*</span> : null}</span>
                             </label>
                           )
                         }
                         if (fld.type === 'select') {
                           return (
                             <div key={fld.key} className="cs-input">
-                              <label id={`${fieldId}-lbl`} htmlFor={fieldId}>{fld.label}{fld.required ? ' *' : ''}</label>
+                              <label id={`${fieldId}-lbl`} htmlFor={fieldId}>{fld.label}{fld.required ? <span className="cs-required-star" aria-hidden="true">*</span> : null}</label>
                               <AriaListbox
                                 id={fieldId}
                                 labelId={`${fieldId}-lbl`}
@@ -349,7 +361,8 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                               key={fld.key}
                               id={fieldId}
                               compact
-                              label={`${fld.label}${fld.required ? ' *' : ''}`}
+                              required={Boolean(fld.required)}
+                              label={fld.label}
                               hint={val ? `Attached: ${val}` : 'Drop a PDF or scan, or click to browse'}
                               accept="application/pdf,image/png,image/jpeg,image/webp"
                               maxBytes={10 * 1024 * 1024}
@@ -362,7 +375,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                         if (fld.type === 'textarea') {
                           return (
                             <div key={fld.key} className="cs-input">
-                              <label htmlFor={fieldId}>{fld.label}{fld.required ? ' *' : ''}</label>
+                              <label htmlFor={fieldId}>{fld.label}{fld.required ? <span className="cs-required-star" aria-hidden="true">*</span> : null}</label>
                               <textarea
                                 id={fieldId}
                                 rows={3}
@@ -376,7 +389,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                         }
                         return (
                           <div key={fld.key} className="cs-input">
-                            <label htmlFor={fieldId}>{fld.label}{fld.required ? ' *' : ''}</label>
+                            <label htmlFor={fieldId}>{fld.label}{fld.required ? <span className="cs-required-star" aria-hidden="true">*</span> : null}</label>
                             <input
                               id={fieldId}
                               type={fld.type === 'number' ? 'number' : fld.type === 'date' ? 'date' : 'text'}
@@ -516,6 +529,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                           token={token}
                           task="application_tips"
                           label="Application tips"
+                          plainText={false}
                           context={{ schemeTitle: selectedScheme?.title, cgpa: form.declaredPercentage }}
                           onDraft={setTips}
                         />
@@ -532,9 +546,9 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                   </div>
 
                   {tips && (
-                    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 12.5, padding: 12, borderRadius: 12, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
-                      {tips}
-                    </pre>
+                    <div style={{ padding: 12, borderRadius: 12, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
+                      <AiFormattedText text={tips} style={{ fontSize: 12.5 }} />
+                    </div>
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>

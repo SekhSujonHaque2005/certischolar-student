@@ -99,7 +99,7 @@ export default function DropUploadField({
       {label && (
         <label htmlFor={inputId}>
           {label}
-          {required ? <span aria-hidden="true"> *</span> : null}
+          {required ? <span className="cs-required-star" aria-hidden="true">*</span> : null}
         </label>
       )}
 

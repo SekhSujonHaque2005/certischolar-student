@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CheckCircle2, ShieldCheck, Upload, UserCheck } from 'lucide-react'
 import { deleteAvatar, fetchAuthBlobUrl, getProfile, updateProfile, uploadAvatar } from './accountApi.js'
-import AiDraftButton from './AiDraftButton.jsx'
+import AiDraftButton, { AiFormattedText } from './AiDraftButton.jsx'
 import DropUploadField from './DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, RiskBadge } from './RadixUI.jsx'
 
@@ -243,6 +243,7 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
                   token={token}
                   task="profile_suggestions"
                   label="Analyze profile"
+                  plainText={false}
                   context={{
                     name: displayName,
                     department: form.department,
@@ -255,9 +256,9 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
                 />
               </div>
               {advisor && (
-                <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13, lineHeight: 1.55, padding: 12, borderRadius: 12, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
-                  {advisor}
-                </pre>
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
+                  <AiFormattedText text={advisor} />
+                </div>
               )}
             </div>
           </div>
@@ -274,7 +275,7 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
             <form onSubmit={handleSave} style={{ display: 'grid', gap: 14 }}>
               <div className="cs-fields">
                 <div className="cs-input">
-                  <label htmlFor={`${idPrefix}-name`}>Full name</label>
+                  <label htmlFor={`${idPrefix}-name`}>Full name<span className="cs-required-star" aria-hidden="true">*</span></label>
                   <input id={`${idPrefix}-name`} required value={form.fullName || ''} onChange={e => setForm({ ...form, fullName: e.target.value })} />
                 </div>
                 <div className="cs-input">

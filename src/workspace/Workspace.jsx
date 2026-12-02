@@ -57,6 +57,7 @@ export default function Workspace({ session, signOut }) {
     token: session?.accessToken,
     claims: session?.claims,
     epoch,
+    onboarding,
     scheme: new URLSearchParams(rawQuery).get('scheme'),
     refresh: () => setEpoch(v => v + 1),
     onVerificationRequired: () => setGateOpen(true),

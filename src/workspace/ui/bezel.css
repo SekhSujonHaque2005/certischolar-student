@@ -280,6 +280,13 @@
 .gz-risk-HIGH { background: #ffedd5; color: #9a3412; }
 .gz-risk-CRITICAL { background: #fef2f2; color: #991b1b; }
 
+/* Global AI & Required Field Helpers */
+.cs-required-star {
+  color: #dc2626;
+  font-weight: 700;
+  margin-left: 3px;
+}
+
 .gz-ai-btn {
   display: inline-flex;
   align-items: center;
