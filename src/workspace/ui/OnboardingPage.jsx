@@ -33,7 +33,7 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
 
   const [state, setState] = useState(null)
   const [docType, setDocType] = useState(options[0].value)
-  const [declared, setDeclared] = useState({ fullName: runtime.claims?.name || '', department: '', percentage: '', annualIncome: '', organisationName: '', registrationId: '' })
+  const [declared, setDeclared] = useState({ fullName: runtime.claims?.name || '', regId: runtime.claims?.reg_id || '', department: '', percentage: '', annualIncome: '', organisationName: '', registrationId: '' })
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(null)
@@ -160,10 +160,16 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
                     <input id={`${idPrefix}-dept`} value={declared.department || ''} onChange={e => setDeclared({ ...declared, department: e.target.value })} />
                   </div>
                   {role === 'student' && (
-                    <div className="cs-input">
-                      <label htmlFor={`${idPrefix}-pct`}>Latest Marks (%)</label>
-                      <input id={`${idPrefix}-pct`} type="number" step="0.01" value={declared.percentage || ''} onChange={e => setDeclared({ ...declared, percentage: e.target.value })} />
-                    </div>
+                    <>
+                      <div className="cs-input">
+                        <label htmlFor={`${idPrefix}-student-reg`}>Registration number</label>
+                        <input id={`${idPrefix}-student-reg`} placeholder="e.g. 12204819" value={declared.regId || ''} onChange={e => setDeclared({ ...declared, regId: e.target.value })} />
+                      </div>
+                      <div className="cs-input">
+                        <label htmlFor={`${idPrefix}-pct`}>Latest Marks (%)</label>
+                        <input id={`${idPrefix}-pct`} type="number" step="0.01" value={declared.percentage || ''} onChange={e => setDeclared({ ...declared, percentage: e.target.value })} />
+                      </div>
+                    </>
                   )}
                 </div>
               )}

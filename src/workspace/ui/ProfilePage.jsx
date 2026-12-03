@@ -47,6 +47,7 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
         onProfileLoaded?.(data)
         setForm({
           fullName: data.fullName || '',
+          regId: data.regId || '',
           phone: data.phone || '',
           city: data.city || '',
           state: data.state || '',
@@ -81,6 +82,7 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
     try {
       const payload = {
         fullName: form.fullName,
+        ...(config.role === 'student' ? { regId: form.regId || '' } : {}),
         phone: form.phone,
         city: form.city,
         state: form.state,
@@ -278,6 +280,12 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
                   <label htmlFor={`${idPrefix}-name`}>Full name<span className="cs-required-star" aria-hidden="true">*</span></label>
                   <input id={`${idPrefix}-name`} required value={form.fullName || ''} onChange={e => setForm({ ...form, fullName: e.target.value })} />
                 </div>
+                {config.role === 'student' && (
+                  <div className="cs-input">
+                    <label htmlFor={`${idPrefix}-regid`}>Registration number</label>
+                    <input id={`${idPrefix}-regid`} placeholder="e.g. 12204819" value={form.regId || ''} onChange={e => setForm({ ...form, regId: e.target.value })} />
+                  </div>
+                )}
                 <div className="cs-input">
                   <label htmlFor={`${idPrefix}-phone`}>Mobile number</label>
                   <input id={`${idPrefix}-phone`} value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} />
