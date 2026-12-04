@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, CloudUpload, FileCheck2, Lock } fr
 import { call } from './api.js'
 import { getOnboarding, getProfile, matchSchemes, uploadDirectDocument } from './ui/accountApi.js'
 import AiDraftButton, { AiFormattedText } from './ui/AiDraftButton.jsx'
+import AgentProgress, { useAgentProgress } from './ui/AgentProgress.jsx'
 import DropUploadField from './ui/DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, VerificationGateCard } from './ui/RadixUI.jsx'
 
@@ -41,8 +42,24 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
   const [uploadedDocs, setUploadedDocs] = useState([])
   const [tips, setTips] = useState('')
   const [busy, setBusy] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+
+  const proofSteps = [
+    'Upload proof document',
+    'Verify MIME & file integrity',
+    'Run multi-model OCR extraction',
+    'Attach parsed evidence to draft',
+  ]
+  const submitSteps = [
+    'Sync scheme declarations',
+    'Validate required documents',
+    'Compute eligibility & policy score',
+    'Submit application to queue',
+  ]
+  const proofProgress = useAgentProgress(proofSteps, Boolean(docProgress), { stepIntervalMs: 1300 })
+  const submitProgress = useAgentProgress(submitSteps, submitting, { stepIntervalMs: 1200 })
 
   useEffect(() => {
     if (!token) {
@@ -196,6 +213,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
       return
     }
     setBusy(true)
+    setSubmitting(true)
     setError('')
     try {
       const app = await ensureDraft()
@@ -218,6 +236,7 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
       setError(err.message)
     } finally {
       setBusy(false)
+      setSubmitting(false)
     }
   }
 
@@ -404,6 +423,16 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                     </div>
                   ))}
 
+                  {submitProgress.visible && (
+                    <AgentProgress
+                      steps={submitSteps}
+                      activeIndex={submitProgress.activeIndex}
+                      status={error ? 'error' : submitProgress.status}
+                      completionMs={submitProgress.completionMs}
+                      errorMessage={error}
+                    />
+                  )}
+
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                     <button type="button" className="cs-button" onClick={() => setStep(1)}><ArrowLeft size={15} /> Back</button>
                     <button type="submit" className="cs-button cs-primary" disabled={!token || busy}>
@@ -490,10 +519,20 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                       disabled={busy}
                       progress={docProgress}
                       completedMeta={docDone}
-                      onFileSelect={picked => { setError(''); setDocDone(null); setDocFile(picked) }}
-                      onClear={() => setDocFile(null)}
+                      onFileSelect={picked => { setError(''); setDocDone(null); proofProgress.reset(); setDocFile(picked) }}
+                      onClear={() => { proofProgress.reset(); setDocFile(null) }}
                       onCancelUpload={() => uploadAbortRef.current?.abort()}
                     />
+
+                    {proofProgress.visible && (
+                      <AgentProgress
+                        steps={proofSteps}
+                        activeIndex={docProgress && docProgress.percent < 95 ? 0 : proofProgress.activeIndex}
+                        status={error ? 'error' : proofProgress.status}
+                        completionMs={proofProgress.completionMs}
+                        errorMessage={error}
+                      />
+                    )}
 
                     <button type="submit" className="cs-button cs-primary" disabled={!docFile || busy} style={{ justifySelf: 'start' }}>
                       <CloudUpload size={15} /> {busy ? 'Uploading document...' : 'Attach document to draft'}
@@ -508,6 +547,16 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                         </li>
                       ))}
                     </ul>
+                  )}
+
+                  {submitProgress.visible && (
+                    <AgentProgress
+                      steps={submitSteps}
+                      activeIndex={submitProgress.activeIndex}
+                      status={error ? 'error' : submitProgress.status}
+                      completionMs={submitProgress.completionMs}
+                      errorMessage={error}
+                    />
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
@@ -549,6 +598,16 @@ export default function ApplyWizard({ runtime, onVerificationRequired }) {
                     <div style={{ padding: 12, borderRadius: 12, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
                       <AiFormattedText text={tips} style={{ fontSize: 12.5 }} />
                     </div>
+                  )}
+
+                  {submitProgress.visible && (
+                    <AgentProgress
+                      steps={submitSteps}
+                      activeIndex={submitProgress.activeIndex}
+                      status={error ? 'error' : submitProgress.status}
+                      completionMs={submitProgress.completionMs}
+                      errorMessage={error}
+                    />
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>

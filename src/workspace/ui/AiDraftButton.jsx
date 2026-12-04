@@ -117,12 +117,14 @@ export default function AiDraftButton({
   plainText = true,
   onDraft,
   onError,
+  onBusyChange,
 }) {
   const [busy, setBusy] = useState(false)
 
   async function handleClick() {
     if (!token || busy) return
     setBusy(true)
+    onBusyChange?.(true)
     try {
       const result = await aiAssist(token, task, context)
       if (result?.text) {
@@ -133,6 +135,7 @@ export default function AiDraftButton({
       onError?.(err.message || 'Unable to generate draft right now.')
     } finally {
       setBusy(false)
+      onBusyChange?.(false)
     }
   }
 

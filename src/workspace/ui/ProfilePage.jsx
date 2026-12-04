@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { CheckCircle2, ShieldCheck, Upload, UserCheck } from 'lucide-react'
 import { deleteAvatar, fetchAuthBlobUrl, getProfile, updateProfile, uploadAvatar } from './accountApi.js'
 import AiDraftButton, { AiFormattedText } from './AiDraftButton.jsx'
+import AgentProgress, { useAgentProgress } from './AgentProgress.jsx'
 import DropUploadField from './DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, RiskBadge } from './RadixUI.jsx'
 
@@ -27,7 +28,14 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
   const [form, setForm] = useState({})
   const [avatarPreview, setAvatarPreview] = useState('')
   const [advisor, setAdvisor] = useState('')
+  const [advisorBusy, setAdvisorBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const advisorSteps = [
+    'Review profile completeness metrics',
+    'Evaluate academic & income thresholds',
+    'Draft tailored eligibility actions',
+  ]
+  const advisorProgress = useAgentProgress(advisorSteps, advisorBusy, { stepIntervalMs: 1100 })
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState(null)
   const [avatarProgress, setAvatarProgress] = useState(null)
@@ -253,10 +261,19 @@ export default function ProfilePage({ config, runtime, onProfileLoaded }) {
                     annualIncome: form.defaultAnnualIncome,
                     completeness: profile?.profileCompleteness ?? 0,
                   }}
+                  onBusyChange={setAdvisorBusy}
                   onDraft={text => setAdvisor(text)}
                   onError={msg => setStatus({ kind: 'error', text: msg })}
                 />
               </div>
+              {advisorProgress.visible && (
+                <AgentProgress
+                  steps={advisorSteps}
+                  activeIndex={advisorProgress.activeIndex}
+                  status={advisorProgress.status}
+                  completionMs={advisorProgress.completionMs}
+                />
+              )}
               {advisor && (
                 <div style={{ padding: 12, borderRadius: 12, background: 'var(--cs-bg)', border: '1px solid var(--cs-line)' }}>
                   <AiFormattedText text={advisor} />

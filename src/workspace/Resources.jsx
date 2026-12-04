@@ -4,6 +4,7 @@ import config from './config.json'
 import { call, getValue, missingParams, resolveSchema, saveFile } from './api.js'
 import { decodeValue, defaults, Fields, formSchema, label } from './Fields.jsx'
 import { AriaListbox } from './ui/RadixUI.jsx'
+import AgentProgress, { useAgentProgress } from './ui/AgentProgress.jsx'
 import ApplicationTrack from './ApplicationTrack.jsx'
 import ApplicationChat from './ui/ApplicationChat.jsx'
 import DocumentViewer, { detectDocumentInfo } from './ui/DocumentViewer.jsx'
@@ -286,6 +287,22 @@ function Mutation({ block, op, context, runtime }) {
   const nonce = useRef(null)
   const previousWrite = useRef(null)
   const title = block.label || op.label
+  const COMPUTE_MUTATION_STEPS = {
+    requeueDocumentOcr: ['Archive prior OCR run', 'Run multi-engine OCR & Vision AI', 'Update extracted document fields'],
+    sealPolicyRanking: ['Verify reviewed cohort eligibility', 'Compute rubric & quota ranking', 'Seal merit allocation report'],
+    evaluateApplication: ['Inspect verified certificates', 'Run rule & eligibility checks', 'Record evaluation score'],
+    runSourceCheck: ['Query credential source check', 'Validate cryptographic seal', 'Record verification outcome'],
+    getCitedScholarshipGuidance: ['Index scholarship circulars', 'Synthesize policy guidance', 'Attach grounded citations'],
+    checkOpportunityMatch: ['Compare student profile criteria', 'Compute eligibility fit score', 'Generate match breakdown'],
+    submitApplication: ['Capture approved policy', 'Run evaluation checks', 'Submit to verification queue'],
+  }
+  const computeSteps = COMPUTE_MUTATION_STEPS[block.id] || []
+  const isComputeAction = computeSteps.length > 0
+  const computeProgress = useAgentProgress(
+    isComputeAction ? computeSteps : ['Process institutional request'],
+    Boolean(isComputeAction && state?.pending),
+    { stepIntervalMs: 1300 },
+  )
   useEffect(() => () => controller.current?.abort(), [])
 
   async function submit(event) {
@@ -337,6 +354,15 @@ function Mutation({ block, op, context, runtime }) {
         setState(null)
       }}>Start again</button>}
     </fieldset>
+    {isComputeAction && computeProgress.visible && (
+      <AgentProgress
+        steps={computeSteps}
+        activeIndex={computeProgress.activeIndex}
+        status={state?.error ? 'error' : computeProgress.status}
+        completionMs={computeProgress.completionMs}
+        errorMessage={state?.error?.message || ''}
+      />
+    )}
     {state?.error && <ErrorNotice error={state.error}>{state.error.status === 412 && <p>Refresh the record and review the latest data before trying again.</p>}</ErrorNotice>}
     {state?.done && <Notice kind="success"><strong>Saved by Core.</strong></Notice>}
     {state?.done && state.data && <details className="cs-result" open={['createPartnerKey', 'createPartnerWebhookSubscription', 'getCitedScholarshipGuidance', 'checkOpportunityMatch', 'previewPassportDisclosure'].includes(block.id)}>

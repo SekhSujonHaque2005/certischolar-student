@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CheckCircle2, CloudUpload, FileCheck2, Lock, ShieldCheck } from 'lucide-react'
 import { getOnboarding, submitOnboarding } from './accountApi.js'
+import AgentProgress, { useAgentProgress } from './AgentProgress.jsx'
 import DropUploadField from './DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, RiskBadge } from './RadixUI.jsx'
 
@@ -40,6 +41,15 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
   const [completedMeta, setCompletedMeta] = useState(null)
   const [error, setError] = useState('')
   const abortRef = useRef(null)
+
+  const ocrSteps = [
+    'Upload document securely',
+    'Run multi-engine OCR & text extraction',
+    'Verify declared profile fields',
+    'Compute calibrated ML risk score',
+    'Prepare record for Admin review',
+  ]
+  const agentProgress = useAgentProgress(ocrSteps, busy, { stepIntervalMs: 1600 })
 
   useEffect(() => {
     if (!token) return
@@ -81,7 +91,12 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
       onVerifiedChange?.(updated)
       runtime.refresh?.()
     } catch (err) {
-      if (err.name !== 'AbortError') setError(err.message)
+      if (err.name !== 'AbortError') {
+        setError(err.message)
+        agentProgress.markError()
+      } else {
+        agentProgress.reset()
+      }
     } finally {
       setBusy(false)
       setUploadProgress(null)
@@ -204,10 +219,20 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
                 disabled={!token || busy || uploadLocked}
                 progress={uploadProgress}
                 completedMeta={completedMeta}
-                onFileSelect={picked => { setError(''); setCompletedMeta(null); setFile(picked) }}
+                onFileSelect={picked => { setError(''); setCompletedMeta(null); agentProgress.reset(); setFile(picked) }}
                 onClear={() => setFile(null)}
                 onCancelUpload={() => abortRef.current?.abort()}
               />
+
+              {agentProgress.visible && (
+                <AgentProgress
+                  steps={ocrSteps}
+                  activeIndex={busy && uploadProgress && uploadProgress.percent < 95 ? 0 : agentProgress.activeIndex}
+                  status={error ? 'error' : agentProgress.status}
+                  completionMs={agentProgress.completionMs}
+                  errorMessage={error}
+                />
+              )}
 
               {error && <div className="cs-notice cs-error" role="alert">{error}</div>}
 

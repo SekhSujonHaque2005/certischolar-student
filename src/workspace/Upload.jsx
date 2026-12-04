@@ -4,6 +4,7 @@ import config from './config.json'
 import { call } from './api.js'
 import { label } from './Fields.jsx'
 import DropUploadField from './ui/DropUploadField.jsx'
+import AgentProgress, { useAgentProgress } from './ui/AgentProgress.jsx'
 import { computeTransferStats } from './ui/uploadUtils.js'
 import { AriaListbox } from './ui/RadixUI.jsx'
 
@@ -39,6 +40,13 @@ export default function Upload({ context, runtime }) {
   const working = useRef(null)
   const ready = Boolean(runtime.token && context.params.application_id)
   const types = config.operations.uploadDocument?.body?.properties?.doc_type?.enum || []
+  const uploadSteps = [
+    'Compute SHA-256 integrity hash',
+    'Transfer encrypted file chunks',
+    'Finalize server storage & scan',
+    'Run OCR extraction & field matching',
+  ]
+  const agentProgress = useAgentProgress(uploadSteps, Boolean(state?.busy), { stepIntervalMs: 1400 })
   useEffect(() => () => controller.current?.abort(), [])
 
   async function upload(event) {
@@ -183,10 +191,21 @@ export default function Upload({ context, runtime }) {
             disabled={!ready || state?.busy}
             progress={state?.busy ? (state.progress || { active: true, loaded: state.bytes || 0, total: file?.size || 1, percent: file ? Math.floor((state.bytes || 0) / file.size * 100) : 0 }) : null}
             completedMeta={state?.done ? state.completedMeta : null}
-            onFileSelect={picked => { setState(null); setFile(picked) }}
-            onClear={() => { setState(null); setFile(null) }}
+            onFileSelect={picked => { setState(null); agentProgress.reset(); setFile(picked) }}
+            onClear={() => { setState(null); agentProgress.reset(); setFile(null) }}
             onCancelUpload={() => controller.current?.abort()}
           />
+          {agentProgress.visible && (
+            <div style={{ marginTop: 10 }}>
+              <AgentProgress
+                steps={uploadSteps}
+                activeIndex={agentProgress.activeIndex}
+                status={state?.error ? 'error' : agentProgress.status}
+                completionMs={agentProgress.completionMs}
+                errorMessage={state?.error || ''}
+              />
+            </div>
+          )}
         </div>
       </div>
       <button className="cs-button cs-primary" type="submit" disabled={!file}><CloudUpload size={16} />
