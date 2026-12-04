@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, FileCheck2, FolderLock, GraduationCap, ShieldAlert } from 'lucide-react'
+import { ArrowRight, CheckCircle2, FileCheck2, FolderLock, GraduationCap, Lock, ShieldAlert } from 'lucide-react'
 import { call } from './api.js'
 import { getOnboarding, matchSchemes } from './ui/accountApi.js'
 import { DoubleBezelCard } from './ui/RadixUI.jsx'
@@ -25,7 +25,8 @@ export default function Overview({ config, runtime }) {
       .catch(() => setApplications([]))
   }, [token, runtime.epoch])
 
-  const verified = onboarding?.isVerified
+  const verified = Boolean(onboarding?.isVerified)
+  const canApply = !token || verified
   const latestApp = applications[0]
 
   return (
@@ -45,9 +46,21 @@ export default function Overview({ config, runtime }) {
               </p>
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <a className="cs-button cs-primary" href="#/apply">
-                Start Application <ArrowRight size={15} />
-              </a>
+              {canApply ? (
+                <a className="cs-button cs-primary" href="#/apply">
+                  Start Application <ArrowRight size={15} />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="cs-button cs-primary"
+                  disabled
+                  aria-disabled="true"
+                  title="Your onboarding verification must be approved before applying"
+                >
+                  <Lock size={15} /> Apply (Approval Pending)
+                </button>
+              )}
               <a className="cs-button" href="#/scholarships">
                 Browse Catalog
               </a>
@@ -123,10 +136,17 @@ export default function Overview({ config, runtime }) {
                 </div>
                 <strong style={{ fontSize: 14.5 }}>{s.title}</strong>
                 <span style={{ fontSize: 12.5, color: 'var(--cs-accent-ink)', fontWeight: 700 }}>{s.benefit}</span>
-                {token && onboarding && !onboarding.isVerified ? (
-                  <a className="cs-button cs-small" href="#/onboarding" style={{ marginTop: 4 }}>
-                    Verify profile to apply <ArrowRight size={13} />
-                  </a>
+                {!canApply ? (
+                  <button
+                    type="button"
+                    className="cs-button cs-small"
+                    disabled
+                    aria-disabled="true"
+                    title="Your onboarding verification must be approved before applying"
+                    style={{ marginTop: 4 }}
+                  >
+                    <Lock size={13} /> Apply (Approval Pending)
+                  </button>
                 ) : (
                   <a className="cs-button cs-small cs-primary" href={`#/apply?scheme=${encodeURIComponent(s.code)}`} style={{ marginTop: 4 }}>
                     Apply <ArrowRight size={13} />

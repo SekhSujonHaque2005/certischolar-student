@@ -319,16 +319,18 @@ function Mutation({ block, op, context, runtime }) {
     }
   }
   const ready = (!op.auth || runtime.token) && !missingParams(op, context.params).length
+  const verificationBlocked = config.role === 'student' && Boolean(runtime.token) && ['createApplication', 'submitApplication'].includes(block.id) && !runtime.onboarding?.isVerified
   return <form className="cs-edit" onSubmit={submit}>
     {!ready && <Notice>{op.auth && !runtime.token ? 'Sign in to use this action.' : 'Open the related record to use this action.'}</Notice>}
-    <fieldset disabled={!ready || state?.pending} className="cs-action-fields">
+    {verificationBlocked && <Notice kind="attention">Account verification approval is required before applying for scholarships.</Notice>}
+    <fieldset disabled={!ready || state?.pending || verificationBlocked} className="cs-action-fields">
       <Fields schema={schema} value={values} onChange={updated => {
         nonce.current = null
         setState(null)
         setValues(updated)
       }} hidden={Object.keys(fill)} />
-      <button className="cs-button cs-primary" type="submit" disabled={Boolean(state?.done)}>
-        {state?.pending ? 'Saving…' : state?.done ? 'Completed' : title} <ArrowRight size={15} />
+      <button className="cs-button cs-primary" type="submit" disabled={Boolean(state?.done) || verificationBlocked}>
+        {state?.pending ? 'Saving…' : state?.done ? 'Completed' : verificationBlocked ? 'Apply Locked (Approval Pending)' : title} <ArrowRight size={15} />
       </button>
       {state?.done && !block.navigate && <button className="cs-button" type="button" onClick={() => {
         setValues(defaults(schema, block.prefill ? context.row : undefined, fill))

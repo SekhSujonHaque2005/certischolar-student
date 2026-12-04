@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Bookmark, Calendar, GraduationCap } from 'lucide-react'
+import { ArrowRight, Bookmark, Calendar, GraduationCap, Lock } from 'lucide-react'
 import { addShortlist, listShortlist, matchSchemes, removeShortlist } from './ui/accountApi.js'
 import { DoubleBezelCard, RadixTabs } from './ui/RadixUI.jsx'
 
@@ -114,7 +114,7 @@ export default function CatalogExplorer({ runtime }) {
   for (const s of savedExtras) knownByCode.set(s.code, s)
   for (const s of schemes) knownByCode.set(s.code, s)
   const savedList = [...savedCodes].map(code => knownByCode.get(code)).filter(Boolean)
-  const needsVerification = Boolean(token && runtime.onboarding && !runtime.onboarding.isVerified)
+  const canApply = !token || Boolean(runtime.onboarding?.isVerified)
 
   const visible = tab === 'saved' ? savedList
     : tab === 'calendar' ? [...schemes].sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
@@ -147,6 +147,15 @@ export default function CatalogExplorer({ runtime }) {
             <p role="status" className="cs-muted" style={{ margin: 0, fontSize: 12.5 }}>
               {notice}
             </p>
+          )}
+          {!canApply && (
+            <div className="cs-notice cs-attention" role="status">
+              <Lock size={16} />
+              <span style={{ flex: 1 }}>
+                Scholarship applications remain locked until your institutional onboarding verification is approved by an administrator.
+              </span>
+              <a className="cs-button cs-small" href="#/onboarding">Verification status</a>
+            </div>
           )}
 
           {loading ? (
@@ -204,10 +213,16 @@ export default function CatalogExplorer({ runtime }) {
                       )}
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      {needsVerification ? (
-                        <a className="cs-button cs-small" href="#/onboarding">
-                          Verify to Apply <ArrowRight size={14} />
-                        </a>
+                      {!canApply ? (
+                        <button
+                          type="button"
+                          className="cs-button cs-small"
+                          disabled
+                          aria-disabled="true"
+                          title="Your onboarding verification must be approved before applying"
+                        >
+                          <Lock size={14} /> Apply (Approval Pending)
+                        </button>
                       ) : (
                         <a className="cs-button cs-primary cs-small" href={`#/apply?scheme=${encodeURIComponent(scheme.code)}`}>
                           Apply now <ArrowRight size={14} />

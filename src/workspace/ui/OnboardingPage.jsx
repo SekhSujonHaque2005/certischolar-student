@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { CheckCircle2, CloudUpload, FileCheck2, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, CloudUpload, FileCheck2, Lock, ShieldCheck } from 'lucide-react'
 import { getOnboarding, submitOnboarding } from './accountApi.js'
 import DropUploadField from './DropUploadField.jsx'
 import { AriaListbox, DoubleBezelCard, RadixProgress, RiskBadge } from './RadixUI.jsx'
@@ -54,7 +54,7 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!token || !file || busy) return
+    if (!token || !file || busy || uploadLocked) return
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -89,6 +89,13 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
   }
 
   const stepIndex = state?.isVerified ? 100 : ['under_review', 'submitted'].includes(state?.status) ? 70 : state?.status === 'rejected' ? 45 : 25
+  const isWaitingReview = ['submitted', 'under_review'].includes(state?.status)
+  const canUpload = !state
+    ? Boolean(token)
+    : (typeof state.canUpload === 'boolean'
+        ? state.canUpload
+        : (!state.isVerified && (!state.hasDocument || state.kycStatus === 'action_required' || state.status === 'pending')))
+  const uploadLocked = Boolean(token && state && !canUpload)
   const ocr = state?.ocrSummary || {}
   const extracted = ocr?.aiVerification?.extractedFields || {}
 
@@ -118,9 +125,20 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
             </div>
           )}
 
-          {state?.rejectionReason && (
+          {state?.kycStatus === 'action_required' && (
             <div className="cs-notice cs-error" role="alert">
-              <strong>Re-upload requested:</strong> {state.rejectionReason}
+              <strong>Re-upload access granted:</strong> {state.rejectionReason || 'An administrator unlocked document re-upload for your account. Upload an updated file below.'}
+            </div>
+          )}
+
+          {uploadLocked && !state?.isVerified && (
+            <div className={`cs-notice ${isWaitingReview ? 'cs-attention' : 'cs-error'}`} role="status">
+              <Lock size={17} />
+              <span>
+                {isWaitingReview
+                  ? 'Your verification document has been submitted and is awaiting Admin review. Re-uploading is locked unless an administrator sends you re-upload access via email.'
+                  : (state?.rejectionReason || 'Verification rejected. Re-uploading is locked unless an administrator grants re-upload access.')}
+              </span>
             </div>
           )}
 
@@ -133,41 +151,42 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
                   labelId={`${idPrefix}-doctype-lbl`}
                   value={docType}
                   options={options}
+                  disabled={uploadLocked || busy}
                   onChange={setDocType}
                 />
               </div>
 
               <div className="cs-input">
                 <label htmlFor={`${idPrefix}-fname`}>Legal / Institutional Name<span className="cs-required-star" aria-hidden="true">*</span></label>
-                <input id={`${idPrefix}-fname`} required value={declared.fullName || ''} onChange={e => setDeclared({ ...declared, fullName: e.target.value })} />
+                <input id={`${idPrefix}-fname`} required disabled={uploadLocked || busy} value={declared.fullName || ''} onChange={e => setDeclared({ ...declared, fullName: e.target.value })} />
               </div>
 
               {role === 'agency' ? (
                 <div className="cs-fields">
                   <div className="cs-input">
                     <label htmlFor={`${idPrefix}-orgname`}>CSR Trust / Agency Name<span className="cs-required-star" aria-hidden="true">*</span></label>
-                    <input id={`${idPrefix}-orgname`} required value={declared.organisationName || ''} onChange={e => setDeclared({ ...declared, organisationName: e.target.value })} />
+                    <input id={`${idPrefix}-orgname`} required disabled={uploadLocked || busy} value={declared.organisationName || ''} onChange={e => setDeclared({ ...declared, organisationName: e.target.value })} />
                   </div>
                   <div className="cs-input">
                     <label htmlFor={`${idPrefix}-reg`}>Trust Registration / GSTIN<span className="cs-required-star" aria-hidden="true">*</span></label>
-                    <input id={`${idPrefix}-reg`} required value={declared.registrationId || ''} onChange={e => setDeclared({ ...declared, registrationId: e.target.value })} />
+                    <input id={`${idPrefix}-reg`} required disabled={uploadLocked || busy} value={declared.registrationId || ''} onChange={e => setDeclared({ ...declared, registrationId: e.target.value })} />
                   </div>
                 </div>
               ) : (
                 <div className="cs-fields">
                   <div className="cs-input">
                     <label htmlFor={`${idPrefix}-dept`}>Department / School</label>
-                    <input id={`${idPrefix}-dept`} value={declared.department || ''} onChange={e => setDeclared({ ...declared, department: e.target.value })} />
+                    <input id={`${idPrefix}-dept`} disabled={uploadLocked || busy} value={declared.department || ''} onChange={e => setDeclared({ ...declared, department: e.target.value })} />
                   </div>
                   {role === 'student' && (
                     <>
                       <div className="cs-input">
                         <label htmlFor={`${idPrefix}-student-reg`}>Registration number</label>
-                        <input id={`${idPrefix}-student-reg`} placeholder="e.g. 12204819" value={declared.regId || ''} onChange={e => setDeclared({ ...declared, regId: e.target.value })} />
+                        <input id={`${idPrefix}-student-reg`} disabled={uploadLocked || busy} placeholder="e.g. 12204819" value={declared.regId || ''} onChange={e => setDeclared({ ...declared, regId: e.target.value })} />
                       </div>
                       <div className="cs-input">
                         <label htmlFor={`${idPrefix}-pct`}>Latest Marks (%)</label>
-                        <input id={`${idPrefix}-pct`} type="number" step="0.01" value={declared.percentage || ''} onChange={e => setDeclared({ ...declared, percentage: e.target.value })} />
+                        <input id={`${idPrefix}-pct`} disabled={uploadLocked || busy} type="number" step="0.01" value={declared.percentage || ''} onChange={e => setDeclared({ ...declared, percentage: e.target.value })} />
                       </div>
                     </>
                   )}
@@ -177,12 +196,12 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
               <DropUploadField
                 id={`${idPrefix}-file`}
                 label="Upload original PDF, PNG, JPEG, or WebP (max 5 MiB)"
-                hint="Drag and drop from your desktop or click to browse"
+                hint={uploadLocked ? 'Upload locked after submission until Admin grants re-upload access' : 'Drag and drop from your desktop or click to browse'}
                 accept="application/pdf,image/png,image/jpeg,image/webp"
                 maxBytes={5 * 1024 * 1024}
                 file={file}
                 required
-                disabled={!token || busy}
+                disabled={!token || busy || uploadLocked}
                 progress={uploadProgress}
                 completedMeta={completedMeta}
                 onFileSelect={picked => { setError(''); setCompletedMeta(null); setFile(picked) }}
@@ -192,9 +211,21 @@ export default function OnboardingPage({ config, runtime, onVerifiedChange }) {
 
               {error && <div className="cs-notice cs-error" role="alert">{error}</div>}
 
-              <button type="submit" className="cs-button cs-primary" disabled={!token || !file || busy}>
-                <CloudUpload size={16} />
-                <span>{busy ? 'Checking & Uploading Document...' : state?.hasDocument ? 'Upload Updated Document' : 'Submit for Verification'}</span>
+              <button type="submit" className="cs-button cs-primary" disabled={!token || !file || busy || uploadLocked}>
+                {uploadLocked ? <Lock size={16} /> : <CloudUpload size={16} />}
+                <span>
+                  {busy
+                    ? 'Checking & Uploading Document...'
+                    : state?.isVerified
+                      ? 'Account Verified (Locked)'
+                      : uploadLocked && isWaitingReview
+                        ? 'Submitted - Awaiting Admin Review'
+                        : uploadLocked
+                          ? 'Re-upload Locked (Admin Access Required)'
+                          : state?.hasDocument
+                            ? 'Upload Updated Document'
+                            : 'Submit for Verification'}
+                </span>
               </button>
             </form>
 
